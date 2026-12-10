@@ -1,6 +1,6 @@
 import jsQR from 'jsqr';
 import type { ErrorCorrectionLevel, ImageDataLike, ScanResult } from '../types';
-import { analyzeScanDesign } from './scan-analysis';
+import { analyzeScanDesign, previewScanSize } from './scan-analysis';
 export { contrastRatio } from './scan-analysis';
 
 export function decodeImageData(img: ImageDataLike): string | null {
@@ -14,6 +14,7 @@ export function decodeImageData(img: ImageDataLike): string | null {
 export async function checkScannability(
   svg: string,
   expected: string,
+  size = previewScanSize,
 ): Promise<ScanResult> {
   const root = new DOMParser().parseFromString(
     svg,
@@ -42,7 +43,6 @@ export async function checkScannability(
           'Design metadata is unavailable; contrast, logo size and quiet zone could not be checked.',
         ],
       };
-  const size = 400;
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   let decoded: string | null;
   try {
@@ -67,7 +67,7 @@ export async function checkScannability(
   }
   if (decoded === null)
     diagnostics.warnings.push(
-      'The code could not be decoded at preview size. Try simpler shapes, stronger contrast or a smaller logo.',
+      'The code could not be decoded at this size. Try a larger size, simpler shapes, stronger contrast or a smaller logo.',
     );
   else if (decoded !== expected)
     diagnostics.warnings.push(

@@ -28,20 +28,22 @@ afterEach(() => {
 });
 
 function browserHarness(svg: string, failure?: 'load' | 'context' | 'blob') {
-  const bitmap = new Resvg(svg, {
-    fitTo: { mode: 'width', value: 400 },
-    background: '#ffffff',
-  }).render();
   const context = {
     imageSmoothingEnabled: true,
     fillStyle: '',
     fillRect: vi.fn(),
     drawImage: vi.fn(),
-    getImageData: () => ({
-      data: new Uint8ClampedArray(bitmap.pixels),
-      width: bitmap.width,
-      height: bitmap.height,
-    }),
+    getImageData: (_x: number, _y: number, width: number) => {
+      const bitmap = new Resvg(svg, {
+        fitTo: { mode: 'width', value: width },
+        background: '#ffffff',
+      }).render();
+      return {
+        data: new Uint8ClampedArray(bitmap.pixels),
+        width: bitmap.width,
+        height: bitmap.height,
+      };
+    },
   };
   const canvas = {
     width: 0,
@@ -101,14 +103,14 @@ describe('pure scanning and contrast', () => {
       ...base,
       transparent: true,
       background: '#000000',
-      margin: 1,
+      margin: 3,
       logoWidth: 0.25,
       logoHeight: 0.25,
     });
     expect(result.contrastRatio).toBe(21);
     expect(result.warnings).toHaveLength(3);
     expect(result.warnings.join(' ')).toContain('light surface');
-    expect(result.warnings.join(' ')).toContain('below 2');
+    expect(result.warnings.join(' ')).toContain('below 4');
     expect(result.warnings.join(' ')).toContain('level M');
     expect(
       analyzeScanDesign({
@@ -215,6 +217,16 @@ describe('browser export wrappers', () => {
     expect(harness.context.fillStyle).toBe('#ffffff');
     expect(harness.revoke).toHaveBeenCalledExactlyOnceWith('blob:local-test');
   });
+  it('reports a dense QR that passes at preview size and fails at 64px', async () => {
+    const data = 'x'.repeat(300);
+    const dense = renderSvg(data, DEFAULT_DESIGN, { sizePx: 320 });
+    const harness = browserHarness(dense);
+    expect((await checkScannability(dense, data)).matches).toBe(true);
+    const result = await checkScannability(dense, data, 64);
+    expect(harness.canvas.width).toBe(64);
+    expect(result.matches).toBe(false);
+    expect(result.warnings[0]).toContain('could not be decoded');
+  });
   it('reports mismatched content and undecodable images', async () => {
     browserHarness(svg);
     expect(
@@ -250,7 +262,7 @@ describe('browser export wrappers', () => {
     const result = await checkScannability(styled, 'browser test');
     expect(result.contrastRatio).toBeCloseTo(1.606, 3);
     expect(result.warnings.join(' ')).toContain('light surface');
-    expect(result.warnings.join(' ')).toContain('below 2');
+    expect(result.warnings.join(' ')).toContain('below 4');
   });
   it.each(['load', 'context'] as const)(
     'revokes scan URLs on %s failure',

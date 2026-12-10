@@ -60,16 +60,19 @@ export function PreviewCard() {
     setBusy(true);
     setMessage(copy ? 'Copying image…' : 'Preparing download…');
     try {
-      const blob =
-        exportOptions.format === 'png' || copy
-          ? await svgToPngBlob(rendered.svg, exportOptions.sizePx)
-          : new Blob([rendered.svg], { type: 'image/svg+xml' });
       if (copy) {
+        // Safari requires the clipboard write to start within the click event.
+        const png = svgToPngBlob(rendered.svg, exportOptions.sizePx);
+        void png.catch(() => {});
         await navigator.clipboard.write([
-          new ClipboardItem({ 'image/png': blob }),
+          new ClipboardItem({ 'image/png': png }),
         ]);
         setMessage('Image copied.');
       } else {
+        const blob =
+          exportOptions.format === 'png'
+            ? await svgToPngBlob(rendered.svg, exportOptions.sizePx)
+            : new Blob([rendered.svg], { type: 'image/svg+xml' });
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = url;
@@ -110,6 +113,11 @@ export function PreviewCard() {
       <ScanStatus
         svg={pending ? '' : rendered.svg}
         expected={encodedData({ payloads, activeKind }).data}
+        pngSize={
+          exportOptions.format === 'png' && validSize
+            ? exportOptions.sizePx
+            : undefined
+        }
       />
       <div className="export-controls">
         <ExportOptions />

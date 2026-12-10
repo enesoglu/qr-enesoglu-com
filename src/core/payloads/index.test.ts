@@ -118,6 +118,19 @@ describe('payload encoding', () => {
     ).toBe('mailto:a@example.com?body=Hi');
   });
 
+  it('escapes recipient characters separately from the mailto query', () => {
+    const payload = {
+      kind: 'email',
+      to: 'help?desk&team=#1+%tag@example.org',
+      subject: 'Hi & bye',
+      body: '',
+    } as const;
+    expect(validatePayload(payload)).toEqual([]);
+    expect(encodePayload(payload)).toBe(
+      'mailto:help%3Fdesk%26team%3D%231%2B%25tag@example.org?subject=Hi%20%26%20bye',
+    );
+  });
+
   it('normalizes phone formatting and preserves SMS content', () => {
     expect(
       encodePayload({ kind: 'phone', number: '+90 (555) 123-45-67' }),

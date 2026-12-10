@@ -1,16 +1,18 @@
-import { useState } from 'react';
 import { RadioGroup } from '../components/Controls';
 import { useAppStore } from './store';
+
+const pngPresets = [512, 1024, 2048, 4096];
+
 export function validPngSize(size: number) {
   return Number.isInteger(size) && size >= 64 && size <= 8192;
 }
 export function ExportOptions() {
   const { exportOptions, setExport } = useAppStore();
-  const [customSize, setCustomSize] = useState(false);
+  const customSize =
+    exportOptions.customSize || !pngPresets.includes(exportOptions.sizePx);
   const validSize = validPngSize(exportOptions.sizePx);
   return (
     <>
-      {' '}
       <RadioGroup
         label="Format"
         value={exportOptions.format}
@@ -22,23 +24,20 @@ export function ExportOptions() {
           <label className="field">
             PNG size
             <select
-              value={
-                !customSize &&
-                [512, 1024, 2048, 4096].includes(exportOptions.sizePx)
-                  ? exportOptions.sizePx
-                  : 'custom'
-              }
+              value={customSize ? 'custom' : exportOptions.sizePx}
               onChange={(event) => {
-                setCustomSize(event.target.value === 'custom');
-                if (event.target.value === 'custom')
-                  setExport({ sizePx: 1500 });
-                else setExport({ sizePx: Number(event.target.value) });
+                const customSize = event.target.value === 'custom';
+                setExport({
+                  customSize,
+                  sizePx: customSize ? 1500 : Number(event.target.value),
+                });
               }}
             >
-              <option value={512}>512 × 512</option>
-              <option value={1024}>1024 × 1024</option>
-              <option value={2048}>2048 × 2048</option>
-              <option value={4096}>4096 × 4096</option>
+              {pngPresets.map((size) => (
+                <option key={size} value={size}>
+                  {size} × {size}
+                </option>
+              ))}
               <option value="custom">Custom</option>
             </select>
           </label>
@@ -53,7 +52,10 @@ export function ExportOptions() {
                 value={exportOptions.sizePx || ''}
                 aria-invalid={!validSize}
                 onChange={(event) =>
-                  setExport({ sizePx: Number(event.target.value) })
+                  setExport({
+                    sizePx: Number(event.target.value),
+                    customSize: true,
+                  })
                 }
               />
             </label>

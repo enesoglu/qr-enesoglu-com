@@ -1,13 +1,28 @@
 import { DEFAULT_DESIGN } from '../core/defaults';
 import type { Fill, LogoOptions, PayloadKind, QrDesign } from '../core/types';
-import type { StateStorage } from 'zustand/middleware';
+import type { PersistStorage, StorageValue } from 'zustand/middleware';
 
 export const preferencesKey = 'qr-enesoglu-com:v1';
 export const maxStoredLogoBytes = 500 * 1024;
-interface Preferences {
+export interface Preferences {
   design: QrDesign;
-  exportOptions: { format: 'png' | 'svg'; sizePx: number };
+  exportOptions: {
+    format: 'png' | 'svg';
+    sizePx: number;
+    customSize?: boolean;
+  };
   activeKind: PayloadKind;
+}
+export type StoredPreferences = Omit<Preferences, 'design'> & {
+  design?: QrDesign;
+};
+
+export function selectPreferences({
+  design,
+  exportOptions,
+  activeKind,
+}: Preferences): Preferences {
+  return { design, exportOptions, activeKind };
 }
 function object(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -105,6 +120,7 @@ export function readPreferences(value: unknown): Preferences {
     exportOptions: {
       format: choice(options.format, ['png', 'svg'], 'png'),
       sizePx: number(options.sizePx, 64, 8192, 1024, true),
+      ...(options.customSize === true && { customSize: true }),
     },
     design: {
       errorCorrection: choice(
@@ -147,9 +163,7 @@ export function readPreferences(value: unknown): Preferences {
     },
   };
 }
-export function savedPreferences(
-  value: Preferences,
-): Omit<Preferences, 'design'> & { design?: QrDesign } {
+function savedPreferences(value: StoredPreferences): StoredPreferences {
   const saved = readPreferences(value);
   // Omit the default design so Reset design removes the stored customization.
   return {
@@ -161,31 +175,53 @@ export function savedPreferences(
   };
 }
 export function migratePreferences(value: unknown, version: number) {
-  return savedPreferences(readPreferences(version > 1 ? undefined : value));
+  return readPreferences(version > 1 ? undefined : value);
 }
 /** Storage denial, malformed JSON and quota exhaustion must not interrupt editing. */
-export const preferencesStorage: StateStorage = {
-  getItem: (key) => {
-    try {
-      const value = localStorage.getItem(key);
-      if (value) JSON.parse(value);
-      return value;
-    } catch {
-      return null;
-    }
-  },
-  setItem: (key, value) => {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      /* Keep preferences in memory when storage is unavailable. */
-    }
-  },
-  removeItem: (key) => {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      /* Storage may be disabled. */
-    }
-  },
-};
+export function createPreferencesStorage() {
+  let previous: StoredPreferences | undefined;
+  const storage: PersistStorage<StoredPreferences> = {
+    getItem(key) {
+      previous = undefined;
+      try {
+        const value = localStorage.getItem(key);
+        return value
+          ? (JSON.parse(value) as StorageValue<StoredPreferences>)
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    setItem(key, { state, version }) {
+      if (
+        previous?.design === state.design &&
+        previous?.exportOptions === state.exportOptions &&
+        previous?.activeKind === state.activeKind
+      )
+        return;
+      previous = state;
+      try {
+        localStorage.setItem(
+          key,
+          JSON.stringify({ state: savedPreferences(state), version }),
+        );
+      } catch {
+        /* Keep preferences in memory when storage is unavailable. */
+      }
+    },
+    removeItem(key) {
+      previous = undefined;
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* Storage may be disabled. */
+      }
+    },
+  };
+  return {
+    storage,
+    remember(state?: Preferences) {
+      previous = state && selectPreferences(state);
+    },
+  };
+}

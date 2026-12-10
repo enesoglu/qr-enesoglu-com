@@ -1,12 +1,14 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { DEFAULT_DESIGN } from '../core/defaults';
 import {
   preferencesKey,
-  preferencesStorage,
+  createPreferencesStorage,
   readPreferences,
-  savedPreferences,
+  selectPreferences,
   migratePreferences,
+  type Preferences,
+  type StoredPreferences,
 } from './preferences';
 import {
   createEmptyPayload,
@@ -51,7 +53,7 @@ interface AppState {
   payloads: Record<PayloadKind, Payload>;
   activeKind: PayloadKind;
   design: QrDesign;
-  exportOptions: { format: 'png' | 'svg'; sizePx: number };
+  exportOptions: Preferences['exportOptions'];
   mode: 'Single' | 'Bulk';
   setKind: (kind: PayloadKind) => void;
   updatePayload: (field: string, value: string | boolean) => void;
@@ -62,8 +64,9 @@ interface AppState {
   resetDesign: () => void;
 }
 export function createAppStore() {
+  const preferences = createPreferencesStorage();
   return create<AppState>()(
-    persist<AppState, [], [], ReturnType<typeof savedPreferences>>(
+    persist<AppState, [], [], StoredPreferences>(
       (set) => ({
         bulkInput: '',
         setBulkInput: (bulkInput) => set({ bulkInput }),
@@ -120,8 +123,9 @@ export function createAppStore() {
       {
         name: preferencesKey,
         version: 1,
-        storage: createJSONStorage(() => preferencesStorage),
-        partialize: savedPreferences,
+        storage: preferences.storage,
+        partialize: selectPreferences,
+        onRehydrateStorage: () => preferences.remember,
         migrate: migratePreferences,
         merge: (saved, current) => ({ ...current, ...readPreferences(saved) }),
       },
