@@ -47,6 +47,16 @@ describe('batch ZIP export', () => {
     expect(opts.rasterize).not.toHaveBeenCalled();
   });
 
+  it('deflates large SVGs across chunk boundaries', async () => {
+    const svg = '<svg>' + '<rect/>'.repeat(100_000) + '</svg>';
+    const blob = await createBatchZip(
+      [{ data: 'long', filename: 'long' }],
+      options({ render: () => svg }),
+    );
+    expect(blob.size).toBeLessThan(svg.length / 10);
+    expect((await entries(blob))['long.svg']).toBe(svg);
+  });
+
   it('rasterizes PNG entries using the requested size', async () => {
     const opts = options({ format: 'png' });
     const blob = await createBatchZip(
@@ -57,12 +67,37 @@ describe('batch ZIP export', () => {
       'hello.png': 'png:<svg>Hello</svg>',
     });
     expect(opts.rasterize).toHaveBeenCalledWith('<svg>Hello</svg>', 512);
+    // ZIP local file header compression method (0 = stored).
+    expect(new DataView(await blob.arrayBuffer()).getUint16(8, true)).toBe(0);
+  });
+
+  it('rejects a batch before reading a PNG that exceeds the remaining budget', async () => {
+    const last = new Blob(['large']);
+    vi.spyOn(last, 'size', 'get').mockReturnValue(128 * 1024 * 1024);
+    const read = vi.spyOn(last, 'arrayBuffer');
+    const rasterize = vi
+      .fn()
+      .mockResolvedValueOnce(new Blob(['first']))
+      .mockResolvedValueOnce(last);
+    await expect(
+      createBatchZip(
+        [
+          { data: 'a', filename: 'a' },
+          { data: 'b', filename: 'b' },
+          { data: 'c', filename: 'c' },
+        ],
+        options({ format: 'png', rasterize }),
+      ),
+    ).rejects.toThrow(/exceed 128 MiB/);
+    expect(read).not.toHaveBeenCalled();
+    expect(rasterize).toHaveBeenCalledTimes(2);
   });
 
   it('skips render failures and reports original physical input lines', async () => {
     const onProgress = vi.fn();
     const rows = parseBatchInput(
       'data,filename\n"multi\nline",first\n\nbad,second\ngood,third',
+      { format: 'CSV', hasHeader: true },
     ).rows;
     const blob = await createBatchZip(
       rows,
@@ -187,7 +222,7 @@ describe('batch ZIP export', () => {
     expect(onProgress.mock.calls).toEqual([[0, 2]]);
   });
 
-  it('cancels compression after rendering completes', async () => {
+  it('honors cancellation before finalizing the archive', async () => {
     const controller = new AbortController();
     const opts = options({
       signal: controller.signal,

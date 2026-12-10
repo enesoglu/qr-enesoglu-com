@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseBatchInput } from './index';
 import { createFilenameAllocator, sanitizeFilename } from './filenames';
 
+const csv = { format: 'CSV', hasHeader: true } as const;
+
 describe('batch parsing', () => {
   it('parses plain lines, preserving content and physical line numbers', () => {
     expect(parseBatchInput('first\n\n  \nİstanbul\n')).toEqual({
@@ -17,6 +19,7 @@ describe('batch parsing', () => {
     expect(
       parseBatchInput(
         'data,filename\r\n"Hello, ""world""",greeting\r\n"line one\r\nline two",multiline\r\n,missing',
+        csv,
       ),
     ).toEqual({
       rows: [
@@ -30,13 +33,14 @@ describe('batch parsing', () => {
   it('parses TSV with comma-containing fields and ignores extra columns once', () => {
     const result = parseBatchInput(
       'content\tfilename\textra\nHello, world\thello\tignored\nOther\tother\tignored',
+      { format: 'TSV', hasHeader: true },
     );
     expect(result.rows).toEqual([
       { data: 'Hello, world', filename: 'hello', line: 2 },
       { data: 'Other', filename: 'other', line: 3 },
     ]);
     expect(result.errors).toEqual([
-      { line: 1, message: 'Extra columns are ignored' },
+      { line: 2, message: 'Extra columns are ignored' },
     ]);
   });
 
@@ -44,7 +48,7 @@ describe('batch parsing', () => {
     'skips the %s header after leading blank rows and BOM',
     (header) => {
       expect(
-        parseBatchInput(`\ufeff\n ${header} \nvalue\ntext`).rows.map(
+        parseBatchInput(`\ufeff\n ${header} \nvalue\ntext`, csv).rows.map(
           (row) => row.data,
         ),
       ).toEqual(['value', 'text']);
@@ -53,17 +57,23 @@ describe('batch parsing', () => {
 
   it('reports empty data but skips blank rows', () => {
     expect(
-      parseBatchInput('data,filename\n,\n,value\nvalid,name').errors,
+      parseBatchInput('data,filename\n,\n,value\nvalid,name', csv).errors,
     ).toEqual([{ line: 3, message: 'Data is required' }]);
     expect(parseBatchInput(' \r\n\r\n')).toEqual({ rows: [], errors: [] });
     expect(parseBatchInput('')).toEqual({ rows: [], errors: [] });
   });
 
-  it('truncates valid rows and reports the first omitted physical line', () => {
-    const result = parseBatchInput('text\na\n\nb\nc\nd', { maxRows: 2 });
+  it('bounds examined rows and reports the first omitted physical line', () => {
+    const result = parseBatchInput('text\na\n\nb\nc\nd', {
+      ...csv,
+      maxRows: 3,
+    });
     expect(result.rows.map((row) => row.data)).toEqual(['a', 'b']);
     expect(result.errors).toEqual([
-      { line: 5, message: 'Input is limited to 2 rows' },
+      {
+        line: 5,
+        message: 'Input is limited to 3 rows, including blank and invalid rows',
+      },
     ]);
     expect(parseBatchInput('a', { maxRows: 0 }).rows).toEqual([]);
     expect(
@@ -80,17 +90,60 @@ describe('batch parsing', () => {
     },
   );
 
-  it('reports malformed quotes with the physical source line', () => {
-    expect(parseBatchInput('data,filename\n"unclosed,value').errors).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ line: 2, message: expect.any(String) }),
-      ]),
+  it.each(['text', 'url', 'data', 'content'])(
+    'keeps literal plain text starting with %s',
+    (first) => {
+      const lines = [first, ' one, two ', 'left\tright', '"unclosed'];
+      expect(
+        parseBatchInput(lines.join('\r\n')).rows.map((row) => row.data),
+      ).toEqual(lines);
+    },
+  );
+
+  it('preserves a literal leading zero-width character in pasted plain text', () => {
+    expect(parseBatchInput('\ufeffa').rows[0]?.data).toBe('\ufeffa');
+  });
+
+  it('keeps the first CSV row unless a header is requested', () => {
+    expect(
+      parseBatchInput('url,name\nnext,file', { format: 'CSV' }).rows[0],
+    ).toEqual({
+      data: 'url',
+      filename: 'name',
+      line: 1,
+    });
+  });
+
+  it('blocks export when a malformed quote consumes subsequent records', () => {
+    const result = parseBatchInput(
+      'data,name\ngood,ok\n"unclosed,value\nnext,last',
+      csv,
     );
+    expect(result.rows.map((row) => row.data)).toEqual(['good']);
+    expect(result.blockingError).toMatch(/Line 3:.*quot/i);
+  });
+
+  it('caps missing-cell diagnostics and stops examining records at the limit', () => {
+    const result = parseBatchInput(',missing\n'.repeat(20_000) + 'later,last', {
+      format: 'CSV',
+    });
+    expect(result.rows).toEqual([]);
+    expect(result.errors).toHaveLength(20);
+    expect(result.errors.at(-1)?.line).toBe(1001);
+    expect(result.omittedErrors).toBe(981);
+  });
+
+  it('rejects oversized UTF-8 input before parsing', () => {
+    expect(parseBatchInput('界'.repeat(3_500_000))).toMatchObject({
+      rows: [],
+      blockingError: expect.stringContaining('10 MiB'),
+    });
   });
 
   it('sanitizes and de-duplicates explicit and default filenames', () => {
     const { rows } = parseBatchInput(
       'data,filename\na, A / B* \nb,A-B\nc,a-b\nd,qr-0005\ne,\nf,CON.txt',
+      csv,
     );
     expect(rows.map((row) => row.filename)).toEqual([
       'A-B',

@@ -92,6 +92,8 @@ test('downloads styled PNG, SVG and a three-row ZIP', async ({ page }) => {
   await page.getByRole('button', { name: 'Download SVG' }).click();
   expect((await svgEvent).suggestedFilename()).toMatch(/\.svg$/);
   await page.getByRole('radio', { name: 'Bulk', exact: true }).check();
+  await page.getByRole('radio', { name: 'CSV', exact: true }).check();
+  await page.getByLabel('First row is a header').check();
   await page
     .getByRole('textbox')
     .fill(

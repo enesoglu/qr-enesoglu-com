@@ -1,20 +1,47 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { parseBatchInput, createBatchZip } from '../core/batch';
+import {
+  parseBatchInput,
+  createBatchZip,
+  fitsBatchInput,
+  MAX_INPUT_BYTES,
+  inputSizeMessage,
+} from '../core/batch';
+import { RadioGroup } from '../components/Controls';
 import { createBatchRasterizer } from '../core/export/png';
 import { renderSvg } from '../core/render';
 import { errorMessage, useAppStore } from './store';
 import { ExportOptions, validPngSize } from './ExportOptions';
 
 export function BulkPanel() {
-  const { bulkInput, setBulkInput, design, exportOptions, setMode } =
-    useAppStore();
+  const {
+    bulkInput,
+    setBulkInput,
+    bulkFormat,
+    setBulkFormat,
+    bulkHasHeader,
+    setBulkHasHeader,
+    design,
+    exportOptions,
+    setMode,
+  } = useAppStore();
   const [settledInput, setSettledInput] = useState(bulkInput);
   useEffect(() => {
     const timer = setTimeout(() => setSettledInput(bulkInput), 100);
     return () => clearTimeout(timer);
   }, [bulkInput]);
   const pending = settledInput !== bulkInput;
-  const parsed = useMemo(() => parseBatchInput(settledInput), [settledInput]);
+  const parsed = useMemo(
+    () =>
+      parseBatchInput(settledInput, {
+        format: bulkFormat,
+        hasHeader: bulkHasHeader,
+      }),
+    [settledInput, bulkFormat, bulkHasHeader],
+  );
+  const errorCount =
+    parsed.errors.length +
+    (parsed.omittedErrors ?? 0) +
+    Number(!!parsed.blockingError);
   const preview = useMemo(() => {
     try {
       return parsed.rows[0]
@@ -46,12 +73,20 @@ export function BulkPanel() {
     if (!file || controller.current) return;
     const token = ++uploadRequest.current;
     try {
-      if (!/\.(csv|txt)$/i.test(file.name))
-        throw new Error('Choose a CSV or TXT file.');
-      if (file.size > 10 * 1024 * 1024)
-        throw new Error('Choose a file smaller than 10 MB.');
+      const extension = /\.(csv|tsv|txt)$/i.exec(file.name)?.[1].toLowerCase();
+      if (!extension) throw new Error('Choose a CSV, TSV or TXT file.');
+      if (file.size > MAX_INPUT_BYTES) throw new Error(inputSizeMessage);
       const text = await file.text();
       if (token === uploadRequest.current && !controller.current) {
+        if (!fitsBatchInput(text)) throw new Error(inputSizeMessage);
+        setBulkFormat(
+          extension === 'csv'
+            ? 'CSV'
+            : extension === 'tsv'
+              ? 'TSV'
+              : 'Plain text',
+        );
+        setBulkHasHeader(false);
         setBulkInput(text);
         setMessage('File loaded.');
       }
@@ -60,7 +95,13 @@ export function BulkPanel() {
     }
   }
   async function generate() {
-    if (controller.current || pending || !parsed.rows.length) return;
+    if (
+      controller.current ||
+      pending ||
+      parsed.blockingError ||
+      !parsed.rows.length
+    )
+      return;
     uploadRequest.current++;
     const aborter = new AbortController();
     controller.current = aborter;
@@ -107,14 +148,39 @@ export function BulkPanel() {
   return (
     <section className="panel bulk-panel">
       <h2>Bulk</h2>
+      <fieldset disabled={!!progress}>
+        <RadioGroup
+          label="Input format"
+          value={bulkFormat}
+          options={['Plain text', 'CSV', 'TSV']}
+          onChange={setBulkFormat}
+        />
+        {bulkFormat !== 'Plain text' && (
+          <label>
+            <input
+              type="checkbox"
+              checked={bulkHasHeader}
+              onChange={(event) => setBulkHasHeader(event.target.checked)}
+            />
+            First row is a header
+          </label>
+        )}
+      </fieldset>
       <label className="field">
-        One item per line, or CSV with data,filename columns
+        {bulkFormat === 'Plain text'
+          ? 'One item per line'
+          : 'Data in the first column, optional filename in the second'}
         <textarea
           rows={8}
           value={bulkInput}
           disabled={!!progress}
           onChange={(event) => {
             uploadRequest.current++;
+            if (!fitsBatchInput(event.target.value)) {
+              setMessage(inputSizeMessage);
+              return;
+            }
+            setMessage('');
             setBulkInput(event.target.value);
           }}
         />
@@ -127,11 +193,11 @@ export function BulkPanel() {
           void upload(event.dataTransfer.files[0]);
         }}
       >
-        Upload CSV/TXT or drop it here
+        Upload CSV, TSV or TXT, or drop a file here
         <input
-          aria-label="Upload CSV or TXT"
+          aria-label="Upload CSV, TSV or TXT"
           type="file"
-          accept=".csv,.txt,text/csv,text/plain"
+          accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
           disabled={!!progress}
           onChange={(event) => {
             void upload(event.target.files?.[0]);
@@ -142,7 +208,7 @@ export function BulkPanel() {
       <p role="status">
         {pending
           ? 'Checking input…'
-          : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}, ${parsed.errors.length} ${parsed.errors.length === 1 ? 'error' : 'errors'}`}
+          : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}, ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
       </p>
       {!!parsed.errors.length && (
         <ul>
@@ -153,6 +219,10 @@ export function BulkPanel() {
           ))}
         </ul>
       )}
+      {!!parsed.omittedErrors && (
+        <p>{parsed.omittedErrors} additional errors.</p>
+      )}
+      {parsed.blockingError && <p role="alert">{parsed.blockingError}</p>}
       <div className="bulk-design">
         {preview.svg && (
           <img
@@ -181,6 +251,7 @@ export function BulkPanel() {
         disabled={
           !!progress ||
           pending ||
+          !!parsed.blockingError ||
           !parsed.rows.length ||
           (exportOptions.format === 'png' &&
             !validPngSize(exportOptions.sizePx))

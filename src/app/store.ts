@@ -15,6 +15,7 @@ import {
 } from '../core/payloads';
 import { QrDataTooLongError, renderSvg } from '../core/render';
 import type {
+  BatchInputFormat,
   Payload,
   PayloadKind,
   QrDesign,
@@ -43,6 +44,10 @@ export function defaultDesign(): QrDesign {
 interface AppState {
   bulkInput: string;
   setBulkInput: (bulkInput: string) => void;
+  bulkFormat: BatchInputFormat;
+  setBulkFormat: (format: BatchInputFormat) => void;
+  bulkHasHeader: boolean;
+  setBulkHasHeader: (hasHeader: boolean) => void;
   payloads: Record<PayloadKind, Payload>;
   activeKind: PayloadKind;
   design: QrDesign;
@@ -62,6 +67,10 @@ export function createAppStore() {
       (set) => ({
         bulkInput: '',
         setBulkInput: (bulkInput) => set({ bulkInput }),
+        bulkFormat: 'Plain text',
+        setBulkFormat: (bulkFormat) => set({ bulkFormat }),
+        bulkHasHeader: false,
+        setBulkHasHeader: (bulkHasHeader) => set({ bulkHasHeader }),
         payloads: {
           text: { kind: 'text', text: 'https://example.com' },
           wifi: createEmptyPayload('wifi'),

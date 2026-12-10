@@ -1,4 +1,4 @@
-import { strToU8, zip, type AsyncZippable } from 'fflate';
+import { strToU8, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import type { BatchOptions, BatchRow } from '../types';
 import { createFilenameAllocator } from './filenames';
 
@@ -25,32 +25,14 @@ function abortable<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-function compress(files: AsyncZippable, signal?: AbortSignal): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    checkAbort(signal);
-    let terminate: (() => void) | undefined;
-    const abort = () => {
-      terminate?.();
-      reject(abortError());
-    };
-    signal?.addEventListener('abort', abort, { once: true });
-    try {
-      terminate = zip(files, (error, data) => {
-        signal?.removeEventListener('abort', abort);
-        if (signal?.aborted) reject(abortError());
-        else if (error) reject(error);
-        else
-          resolve(
-            new Blob([new Uint8Array(data).buffer], {
-              type: 'application/zip',
-            }),
-          );
-      });
-    } catch (error) {
-      signal?.removeEventListener('abort', abort);
-      reject(error);
-    }
-  });
+const MAX_ENTRY_BYTES = 128 * 1024 * 1024;
+const CHUNK_BYTES = 256 * 1024;
+
+function yieldToBrowser(signal?: AbortSignal): Promise<void> {
+  return abortable(
+    new Promise<void>((resolve) => setTimeout(resolve, 0)),
+    signal,
+  );
 }
 
 export async function createBatchZip(
@@ -59,42 +41,78 @@ export async function createBatchZip(
 ): Promise<Blob> {
   const { signal, onProgress } = options;
   checkAbort(signal);
-  const files: AsyncZippable = Object.create(null) as AsyncZippable;
+  const chunks: BlobPart[] = [];
+  const archive = new Zip((error, chunk) => {
+    if (error) throw error;
+    chunks.push(chunk);
+  });
   const failures: string[] = [];
   const allocate = createFilenameAllocator(rows.length);
+  const sizeError = new Error(
+    'Batch files exceed 128 MiB. Use fewer rows or smaller images.',
+  );
+  let remaining = MAX_ENTRY_BYTES;
+  function checkSize(size: number) {
+    if (size > remaining) throw sizeError;
+  }
+
   onProgress?.(0, rows.length);
   for (const [index, row] of rows.entries()) {
-    // Yield between renders so the browser can paint progress and deliver cancellation.
-    await abortable(
-      new Promise<void>((resolve) => setTimeout(resolve, 0)),
-      signal,
-    );
+    await yieldToBrowser(signal);
     checkAbort(signal);
     const filename = `${allocate(row.filename, index)}.${options.format}`;
+    let data: Uint8Array | undefined;
     try {
       const svg = options.render(row.data);
       checkAbort(signal);
-      if (options.format === 'svg') files[filename] = strToU8(svg);
-      else {
+      if (options.format === 'svg') {
+        checkSize(svg.length);
+        data = strToU8(svg);
+      } else {
         const blob = await abortable(
           options.rasterize(svg, options.sizePx),
           signal,
         );
-        checkAbort(signal);
-        files[filename] = new Uint8Array(
-          await abortable(blob.arrayBuffer(), signal),
-        );
+        checkSize(blob.size);
+        data = new Uint8Array(await abortable(blob.arrayBuffer(), signal));
       }
     } catch (error) {
       checkAbort(signal);
+      if (error === sizeError) throw error;
       const message =
         error instanceof Error ? error.message : 'Could not generate QR code';
       failures.push(`Line ${row.line ?? index + 1} (${filename}): ${message}`);
     }
+    if (data) {
+      checkSize(data.byteLength);
+      remaining -= data.byteLength;
+      const entry =
+        options.format === 'png'
+          ? new ZipPassThrough(filename)
+          : new ZipDeflate(filename);
+      archive.add(entry);
+      // Finish each entry before rendering the next, yielding within large entries for cancellation.
+      let start = 0;
+      while (start + CHUNK_BYTES < data.length) {
+        entry.push(data.subarray(start, start + CHUNK_BYTES));
+        start += CHUNK_BYTES;
+        await yieldToBrowser(signal);
+        checkAbort(signal);
+      }
+      entry.push(data.subarray(start), true);
+    }
     checkAbort(signal);
     onProgress?.(index + 1, rows.length);
   }
+  await Promise.resolve();
   checkAbort(signal);
-  if (failures.length) files['errors.txt'] = strToU8(failures.join('\n'));
-  return compress(files, signal);
+  if (failures.length) {
+    const data = strToU8(failures.join('\n'));
+    checkSize(data.length);
+    const entry = new ZipDeflate('errors.txt');
+    archive.add(entry);
+    entry.push(data, true);
+  }
+  archive.end();
+  return new Blob(chunks, { type: 'application/zip' });
 }

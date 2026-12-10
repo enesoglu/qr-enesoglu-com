@@ -10,6 +10,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto('/');
       await page.getByRole('radio', { name: mode, exact: true }).check();
       if (mode === 'Bulk') {
+        await page.getByRole('radio', { name: 'CSV', exact: true }).check();
         await page.getByRole('textbox').fill('one,first\ntwo,second');
         await expect(
           page.getByRole('img', { name: 'First bulk code preview' }),
@@ -44,9 +45,12 @@ test('keyboard navigation changes mode, closes warnings and reaches the footer',
   ).toBeChecked();
   await page.getByRole('textbox').waitFor();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('radio', { name: 'Plain text' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('textbox')).toBeFocused();
   await page.keyboard.type('Keyboard bulk code');
   await expect(page.getByText('1 code, 0 errors')).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('ArrowLeft');
   await expect(
@@ -102,6 +106,8 @@ test('full app and previously unopened bulk tools work offline after the first v
   await page.getByRole('button', { name: 'Download PNG' }).click();
   expect(await (await png).failure()).toBeNull();
   await page.getByRole('radio', { name: 'Bulk', exact: true }).check();
+  await page.getByRole('radio', { name: 'CSV', exact: true }).check();
+  await page.getByLabel('First row is a header').check();
   await page
     .getByRole('textbox')
     .fill('data,filename\noffline one,first\noffline two,second');
