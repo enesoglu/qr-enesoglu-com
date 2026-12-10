@@ -3,8 +3,6 @@ name: CI
 on:
   workflow_call:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -31,7 +29,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
 
   e2e:
     runs-on: ubuntu-latest
@@ -57,9 +54,18 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
+      - name: Mark the candidate release
+        run: echo "$GITHUB_SHA" > dist/release.txt
       - run: pnpm e2e
         env:
           PLAYWRIGHT_PREVIEW: 1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: production-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
 
   deployment-config:
     runs-on: ubuntu-latest

@@ -21,6 +21,11 @@ fi
   exit 1
 }
 
+[[ "$(cat "$source_dir/release.txt")" == "$RELEASE_SHA" ]] || {
+  echo 'Build does not match the requested commit.' >&2
+  exit 1
+}
+
 umask 077
 ssh_dir=$(mktemp -d)
 trap 'rm -rf -- "$ssh_dir"' EXIT
@@ -59,6 +64,12 @@ ssh "${ssh_options[@]}" "$target" bash -s -- "$RELEASE_SHA" <<'REMOTE'
 set -euo pipefail
 cd /srv/qr-enesoglu-com
 [[ -s "releases/$1/index.html" && -s "releases/$1/manifest.webmanifest" ]]
+# Keep the preceding release's immutable chunks reachable for open, uncontrolled tabs.
+if [[ -d current/assets ]]; then
+  mkdir -p "releases/$1/previous/assets"
+  chmod 755 "releases/$1/previous" "releases/$1/previous/assets"
+  cp -al current/assets/. "releases/$1/previous/assets/"
+fi
 chmod 755 "releases/$1"
 touch "releases/$1"
 # Recover a stale temporary symlink from an interrupted activation.

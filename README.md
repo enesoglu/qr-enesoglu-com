@@ -4,7 +4,7 @@ A minimal, ad-free QR code generator that runs entirely in your browser.
 
 [Open qr.enesoglu.com](https://qr.enesoglu.com)
 
-[![CI](https://github.com/enesoglu/qr-enesoglu-com/actions/workflows/ci.yml/badge.svg)](https://github.com/enesoglu/qr-enesoglu-com/actions/workflows/ci.yml)
+[![Production checks and deployment](https://github.com/enesoglu/qr-enesoglu-com/actions/workflows/deploy.yml/badge.svg)](https://github.com/enesoglu/qr-enesoglu-com/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <picture>
