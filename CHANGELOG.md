@@ -5,6 +5,32 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-11
+
+### Fixed
+
+- Preserve complete plain-text rows, including punctuation and values that resemble column headings.
+- Accept TSV uploads, let users specify whether CSV and TSV files have a header, and block export when broken quotes make row boundaries ambiguous.
+- Bound bulk input and error reporting. Generate ZIP entries one at a time and cap their total size before compression at 128 MiB.
+- Check small PNGs at their selected size, warn when the clear border is under four modules, and keep custom PNG sizes visible after a reload or mode change.
+- Escape reserved characters in email recipients and fix the click timing for Copy image in Safari.
+- Skip preference writes while users edit draft content or switch editor modes.
+- Keep open drafts accessible when Bulk fails to load. A waiting offline update applies when the last editor tab reloads or closes.
+
+### Changed
+
+- Deploy the artifact that passed browser tests and verify the live commit, HTML, and JavaScript entry.
+- Serve assets from the preceding release and return HTTP 404 for missing assets.
+- Update the architecture and deployment guides to document offline caching and release verification.
+
+### Removed
+
+- Remove an unused icon dependency and an unused error class.
+
+### Security
+
+- Patch development dependencies for eight reported advisories.
+
 ## [1.0.0] - 2026-11-09
 
 ### Added
@@ -19,4 +45,5 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Automated verification, SSH deployment, Caddy security headers and an operational deployment runbook.
 - Project documentation, reproducible light/dark screenshots and contribution templates.
 
+[1.0.1]: https://github.com/enesoglu/qr-enesoglu-com/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/enesoglu/qr-enesoglu-com/releases/tag/v1.0.0
