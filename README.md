@@ -79,7 +79,7 @@ See [Architecture](docs/architecture.md) for module responsibilities.
 
 ## Deployment
 
-See the [deployment runbook](docs/deployment.md) for GitHub Actions, SSH, Caddy and rollback instructions.
+See [Deployment](docs/deployment.md) for the release pipeline and hosting setup.
 
 ## Acknowledgements
 
