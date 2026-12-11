@@ -1,5 +1,7 @@
 import type { ErrorCorrectionLevel } from '../types';
 
+export const previewScanSize = 400;
+
 export function relativeLuminance(hex: string): number {
   if (!/^#[\da-f]{6}$/i.test(hex))
     throw new Error('Colors must use #rrggbb notation.');
@@ -51,9 +53,9 @@ export function analyzeScanDesign(design: ScanDesign): {
     );
   if (design.transparent)
     warnings.push('The transparent code needs a light surface behind it.');
-  if (design.margin < 2)
+  if (design.margin < 4)
     warnings.push(
-      'The quiet zone is below 2 modules; increase the margin around the code.',
+      'The quiet zone is below 4 modules; increase the margin around the code.',
     );
   const recommended = { L: 0.1, M: 0.15, Q: 0.2, H: 0.25 }[
     design.errorCorrection

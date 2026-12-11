@@ -17,6 +17,9 @@ it('shows successful scanning and exposes every warning', async () => {
   const view = render(<ScanStatus svg="first" expected="hello" />);
   expect(screen.getByText('Checking scan…')).toBeTruthy();
   await screen.findByText('Scannable');
+  expect(screen.getByRole('status').textContent).toBe(
+    'Preview scan · Scannable',
+  );
   vi.mocked(checkScannability).mockResolvedValue({
     decodable: true,
     matches: true,
@@ -26,6 +29,31 @@ it('shows successful scanning and exposes every warning', async () => {
   view.rerender(<ScanStatus svg="second" expected="hello" />);
   await screen.findByText('May not scan · Low contrast');
   expect(screen.getByText('Small quiet zone')).toBeTruthy();
+});
+it('rechecks the same QR when the selected PNG size changes', async () => {
+  vi.mocked(checkScannability)
+    .mockResolvedValueOnce({
+      decodable: true,
+      matches: true,
+      contrastRatio: 21,
+      warnings: [],
+    })
+    .mockResolvedValueOnce({
+      decodable: false,
+      matches: false,
+      contrastRatio: 21,
+      warnings: ['Too small'],
+    });
+  const view = render(<ScanStatus svg="qr" expected="hello" pngSize={1024} />);
+  await screen.findByText('Scannable');
+  expect(checkScannability).toHaveBeenLastCalledWith('qr', 'hello', 400);
+  view.rerender(<ScanStatus svg="qr" expected="hello" pngSize={64} />);
+  expect(screen.queryByText('Scannable')).toBeNull();
+  await screen.findByText('May not scan · Too small');
+  expect(checkScannability).toHaveBeenLastCalledWith('qr', 'hello', 64);
+  expect(screen.getByRole('status').textContent).toBe(
+    '64 px PNG scan · May not scan · Too small',
+  );
 });
 it('debounces changes and discards stale scan results', async () => {
   let finish: (

@@ -8,8 +8,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ico,txt}'] },
+      registerType: 'prompt',
+      workbox: {
+        clientsClaim: true,
+        importScripts: ['update-on-reload.js'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,txt}'],
+      },
       manifest: {
         name: 'QR Generator',
         short_name: 'QR',

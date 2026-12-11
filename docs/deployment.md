@@ -1,6 +1,6 @@
 # Production deployment
 
-GitHub Actions verifies main with the reusable CI workflow, builds static files, and transfers the artifact over SSH to a Debian 13 VPS. Host Caddy serves `/srv/qr-enesoglu-com/current`; activation replaces that relative symlink atomically. The five newest release directories are retained. There are no containers or application backend, and payload processing stays in the browser. No server address or private key belongs in this repository.
+GitHub Actions verifies main with the reusable CI workflow and transfers the browser-tested static artifact over SSH to a Debian 13 VPS. Host Caddy serves `/srv/qr-enesoglu-com/current`; activation replaces that relative symlink atomically. The five newest release directories are retained. There are no containers or application backend, and payload processing stays in the browser. No server address or private key belongs in this repository.
 
 ## Prerequisites
 
@@ -74,7 +74,7 @@ sudo systemctl reload caddy
 
 Reload only after validation succeeds. On failure, restore the timestamped backup before retrying validation. The site returns an error until its first release is uploaded; existing sites continue using their own configuration.
 
-The block provides HSTS for one year, frame denial, MIME protection, a restrictive permissions policy and CSP. The CSP permits local scripts/workers, data/blob images and inline styles used by React; it does not require inline scripts or external connections. Production preview was checked with the same headers for QR rendering, exports and lazy loading. Hashed `/assets/*` files receive immutable one-year caching; other responses, including index, service-worker entry files and the manifest, receive `no-cache`. SPA rewriting happens before cache matching so an HTML fallback does not get immutable asset caching. CI adapts the standalone configuration with official Caddy v2.11.9.
+The block provides HSTS for one year, frame denial, MIME protection, a restrictive permissions policy and CSP. The CSP permits local scripts/workers, data/blob images and inline styles used by React; it does not require inline scripts or external connections. Production preview was checked with the same headers for QR rendering, exports and lazy loading. Caddy serves hashed `/assets/*` files from the active release or its preceding release, with one year of immutable caching. Missing assets return HTTP 404. The index, service-worker scripts and manifest use `no-cache`. When upgrading an existing server, replace the existing QR site block in its Caddyfile with the updated `deploy/Caddyfile.qr` block, validate, and reload Caddy once. Keep the other site blocks intact. CI adapts the standalone configuration with official Caddy v2.11.9.
 
 ## Pin the host key and configure GitHub
 
@@ -125,7 +125,7 @@ sudo -u caddy test -r /srv/qr-enesoglu-com/current/index.html
 readlink /srv/qr-enesoglu-com/current
 ```
 
-Every push to main repeats verification, build and deployment. Manual dispatches from other branches cannot deploy. Runs are serialized without cancellation. No Caddy reload is needed for a normal release. HTTP smoke checks retry transient failures and require HTTP 200, the expected title and a JSON manifest; they do not automatically roll back a failed release.
+Each main push runs verification once. After browser tests pass, CI uploads the tested build with its release commit in `release.txt`. Deployment downloads that artifact. Manual dispatches from other branches cannot deploy. Runs are serialized without cancellation. No Caddy reload is needed for a normal release. HTTP smoke checks retry transient failures. They verify the live commit, page title and JSON manifest, compare the served HTML with the tested artifact, and fetch its JavaScript entry to check its MIME type and exact bytes. Smoke failures require an explicit rollback.
 
 ## Rollback
 
@@ -142,7 +142,7 @@ ln -s "releases/$previous" current.tmp
 mv -T current.tmp current
 ```
 
-Check the site with `curl.exe` locally afterward. A later main deployment replaces the rollback; coordinate changes before triggering it. Browser-installed service workers can retain an earlier app until their update lifecycle completes.
+Check the site with `curl.exe` locally afterward. A later main deployment replaces the rollback; coordinate changes before triggering it. A waiting service worker activates after the user reloads the last editor tab or closes all editor tabs. Open drafts stay in memory until the user leaves or reloads. On the first upgrade from the original auto-update version, close every open editor tab after finishing drafts, then reopen to load the new version.
 
 ## Troubleshooting
 

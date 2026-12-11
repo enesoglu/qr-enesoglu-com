@@ -32,6 +32,40 @@ it('rehydrates design and export settings without saving payload contents or bul
   expect(restored.payloads.wifi).toMatchObject({ ssid: '', password: '' });
   expect(restored.bulkInput).toBe('');
 });
+it('saves preferences when they change without rewriting them on draft edits', () => {
+  const write = vi.spyOn(Storage.prototype, 'setItem');
+  const store = createAppStore();
+  store.getState().updatePayload('text', 'private first draft');
+  expect(write).not.toHaveBeenCalled();
+
+  store.getState().setLogo({
+    src: 'data:image/png;base64,AAAA',
+    aspectRatio: 1,
+    size: 0.2,
+    padding: 1,
+    clearModules: true,
+  });
+  store.getState().updatePayload('text', 'private second draft');
+  store.getState().setBulkInput('private bulk input');
+  store.getState().setMode('Bulk');
+  expect(write).toHaveBeenCalledTimes(1);
+
+  store.getState().setExport({ sizePx: 1024, customSize: true });
+  const restored = createAppStore();
+  expect(restored.getState().exportOptions).toEqual({
+    format: 'png',
+    sizePx: 1024,
+    customSize: true,
+  });
+  restored.getState().updatePayload('text', 'private restored draft');
+  expect(write).toHaveBeenCalledTimes(2);
+
+  restored.getState().setExport({ customSize: false });
+  expect(createAppStore().getState().exportOptions).toEqual({
+    format: 'png',
+    sizePx: 1024,
+  });
+});
 it('migrates an older version and strips unrecognized fields on hydration', () => {
   localStorage.setItem(
     preferencesKey,

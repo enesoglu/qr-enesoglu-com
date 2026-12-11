@@ -11,7 +11,15 @@ import { PreviewCard } from './PreviewCard';
 import { useAppStore } from './store';
 
 const BulkPanel = lazy(() =>
-  import('./BulkPanel').then((module) => ({ default: module.BulkPanel })),
+  import('./BulkPanel')
+    .then((module) => ({ default: module.BulkPanel }))
+    .catch(() => ({
+      default: () => (
+        <p role="alert">
+          Bulk tools could not load. Switch to Single to return to your draft.
+        </p>
+      ),
+    })),
 );
 const repository = 'https://github.com/enesoglu/qr-enesoglu-com';
 export function App() {

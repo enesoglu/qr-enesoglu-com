@@ -78,7 +78,10 @@ export interface BatchRow {
   data: string;
   filename: string;
 }
+export type BatchInputFormat = 'Plain text' | 'CSV' | 'TSV';
 export interface BatchParseResult {
+  blockingError?: string;
+  omittedErrors?: number;
   rows: BatchRow[];
   errors: { line: number; message: string }[];
 }

@@ -1,0 +1,7 @@
+# Keep patched versions for the locked build tools.
+overrides:
+  cross-spawn@7: 7.1.2
+  terser@5: 5.51.4
+  # Remove these scoped overrides when their parents adopt patched ranges.
+  '@typescript-eslint/typescript-estree@8.72.1>minimatch': 11.0.12
+  workbox-build@7.4.1>glob: 14.0.9

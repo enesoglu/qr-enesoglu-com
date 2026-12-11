@@ -8,7 +8,8 @@ export function encodeEmail(payload: EmailPayload): string {
   if (payload.subject)
     params.push(`subject=${encodeURIComponent(payload.subject)}`);
   if (payload.body) params.push(`body=${encodeURIComponent(payload.body)}`);
-  return `mailto:${payload.to}${params.length ? `?${params.join('&')}` : ''}`;
+  const recipient = encodeURIComponent(payload.to).replace('%40', '@');
+  return `mailto:${recipient}${params.length ? `?${params.join('&')}` : ''}`;
 }
 
 export function validateEmail(payload: EmailPayload): PayloadIssue[] {
