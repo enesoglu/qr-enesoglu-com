@@ -2,6 +2,5 @@
 overrides:
   cross-spawn@7: 7.1.2
   terser@5: 5.51.4
-  # Remove these scoped overrides when their parents adopt patched ranges.
-  '@typescript-eslint/typescript-estree@8.72.1>minimatch': 11.0.12
+  # Remove this scoped override when its parent adopts a patched range.
   workbox-build@7.4.1>glob: 14.0.9
