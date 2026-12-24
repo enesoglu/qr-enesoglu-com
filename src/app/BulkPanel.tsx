@@ -97,6 +97,9 @@ export function BulkPanel() {
       const text = await file.text();
       if (token === uploadRequest.current && !controller.current) {
         if (!fitsBatchInput(text)) throw new Error(inputSizeMessage);
+        // Other encodings decode to U+FFFD and would end up inside the codes.
+        if (text.includes('\uFFFD'))
+          throw new Error('The file is not UTF-8. Save it as UTF-8 and retry.');
         setBulkFormat(
           extension === 'csv'
             ? 'CSV'
@@ -346,7 +349,7 @@ export function BulkPanel() {
         </div>
 
         <div className="bulk-right">
-          <div className="bulk-grid" aria-label="Bulk QR previews">
+          <div className="bulk-grid" role="group" aria-label="Bulk QR previews">
             {Array.from({ length: tileCount }, (_, index) => {
               const preview = previews[index];
               if (progress) {

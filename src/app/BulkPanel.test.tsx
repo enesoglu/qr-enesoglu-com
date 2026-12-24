@@ -158,3 +158,23 @@ it('aborts generation when the panel unmounts', async () => {
     ).toBe(true),
   );
 });
+
+it('rejects a file that is not UTF-8 instead of encoding damaged text', async () => {
+  useAppStore.setState({ bulkInput: 'keep' });
+  render(<BulkPanel />);
+  // "Şişli" saved as Windows-1254, the Turkish Excel default.
+  const file = new File(
+    [new Uint8Array([0xde, 0x69, 0xfe, 0x6c, 0x69])],
+    'turkish.csv',
+  );
+  fireEvent.change(screen.getByLabelText('Upload CSV, TSV or TXT'), {
+    target: { files: [file] },
+  });
+  await screen.findByText('The file is not UTF-8. Save it as UTF-8 and retry.');
+  expect(useAppStore.getState().bulkInput).toBe('keep');
+});
+
+it('names the preview group for assistive technology', () => {
+  render(<BulkPanel />);
+  expect(screen.getByRole('group', { name: 'Bulk QR previews' })).toBeTruthy();
+});
