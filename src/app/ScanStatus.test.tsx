@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { checkScannability } from '../core/export/scan';
-import { ScanStatus } from './ScanStatus';
+import { ScanBadge, ScanReasons, ScanStatus } from './ScanStatus';
 
 vi.mock('../core/export/scan', () => ({ checkScannability: vi.fn() }));
 
@@ -97,4 +97,76 @@ it('debounces changes and discards stale scan results', async () => {
   finish({ decodable: true, matches: true, contrastRatio: 21, warnings: [] });
   await waitFor(() => expect(screen.queryByText('Scannable')).toBeNull());
   expect(checkScannability).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the scan status live region mounted across idle and active states', async () => {
+  vi.mocked(checkScannability).mockResolvedValue({
+    decodable: true,
+    matches: true,
+    contrastRatio: 21,
+    warnings: [],
+  });
+  const desktop = render(<ScanStatus svg="" expected="" />);
+  const statusNode = screen.getByRole('status');
+  expect(statusNode.textContent).toBe('Enter valid content to check scanning.');
+  desktop.rerender(<ScanStatus svg="idle-to-ok" expected="hello" />);
+  expect(screen.getByRole('status')).toBe(statusNode);
+  await screen.findByText('Scannable');
+  expect(screen.getByRole('status')).toBe(statusNode);
+  desktop.unmount();
+
+  const phone = render(<ScanBadge svg="" expected="" />);
+  const badgeStatus = screen.getByRole('status');
+  expect(badgeStatus.textContent).toBe(
+    'Enter valid content to check scanning.',
+  );
+  phone.rerender(<ScanBadge svg="badge-idle-to-ok" expected="hello" />);
+  expect(screen.getByRole('status')).toBe(badgeStatus);
+  await screen.findByText('Scannable');
+  expect(screen.getByRole('status')).toBe(badgeStatus);
+});
+
+it('names the tested PNG size visibly in the warning when 400 px or less is tested', async () => {
+  vi.mocked(checkScannability).mockResolvedValue({
+    decodable: false,
+    matches: false,
+    contrastRatio: 21,
+    warnings: ['The code could not be decoded at this size.'],
+  });
+  const view = render(<ScanStatus svg="small" expected="hello" pngSize={64} />);
+  await screen.findByText('May not scan');
+  const note = view.container.querySelector('.scan-status-note');
+  expect(note?.classList.contains('sr-only')).toBe(false);
+  expect(note?.textContent).toContain('64 px');
+
+  view.rerender(<ScanStatus svg="small" expected="hello" pngSize={400} />);
+  await waitFor(() =>
+    expect(checkScannability).toHaveBeenLastCalledWith('small', 'hello', 400),
+  );
+  await waitFor(() =>
+    expect(
+      view.container.querySelector('.scan-status-note')?.textContent,
+    ).toContain('400 px'),
+  );
+
+  view.rerender(<ScanStatus svg="small2" expected="hello" pngSize={401} />);
+  await waitFor(() =>
+    expect(checkScannability).toHaveBeenLastCalledWith('small2', 'hello', 400),
+  );
+  await screen.findByText('May not scan');
+  const previewNote =
+    view.container.querySelector('.scan-status-note')?.textContent ?? '';
+  expect(previewNote).toContain('The code could not be decoded at this size.');
+  expect(previewNote).not.toContain('401 px');
+  expect(previewNote).not.toContain('400 px');
+  view.unmount();
+
+  const phone = render(
+    <ScanReasons svg="small-phone" expected="hello" pngSize={64} />,
+  );
+  await waitFor(() =>
+    expect(
+      phone.container.querySelector('.scan-status-note')?.textContent,
+    ).toContain('64 px'),
+  );
 });

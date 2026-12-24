@@ -259,6 +259,7 @@ export function PreviewCard() {
 
   return (
     <aside className="preview-pane" aria-label="QR preview and download">
+      <h2 className="sr-only">Preview</h2>
       <div className="preview-main">
         <PreviewSurface
           svg={rendered.svg}
@@ -298,26 +299,26 @@ export function PreviewCard() {
             instead.
           </p>
         )}
-        {message && (
-          <p className="status-line" role="status">
-            {message}
-          </p>
-        )}
+        <p className={message ? 'status-line' : 'sr-only'} role="status">
+          {message}
+        </p>
       </div>
       <div className="preview-sidebar">
-        {!rendered.svg ? (
-          <p className="empty-preview-text">{emptyState.message}</p>
-        ) : (
-          <ScanStatus
-            svg={pending ? '' : rendered.svg}
-            expected={expected}
-            pngSize={
-              exportOptions.format === 'png' && validSize
-                ? exportOptions.sizePx
-                : undefined
-            }
-          />
-        )}
+        <p
+          className={rendered.svg ? 'sr-only' : 'empty-preview-text'}
+          role="status"
+        >
+          {rendered.svg ? '' : emptyState.message}
+        </p>
+        <ScanStatus
+          svg={pending ? '' : rendered.svg}
+          expected={expected}
+          pngSize={
+            exportOptions.format === 'png' && validSize
+              ? exportOptions.sizePx
+              : undefined
+          }
+        />
         <ExportOptions />
       </div>
     </aside>

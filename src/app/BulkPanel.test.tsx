@@ -178,3 +178,107 @@ it('names the preview group for assistive technology', () => {
   render(<BulkPanel />);
   expect(screen.getByRole('group', { name: 'Bulk QR previews' })).toBeTruthy();
 });
+
+it('labels the bulk export toggle with aria-controls and keeps it open while custom PNG size is wrong', () => {
+  useAppStore.setState({
+    bulkInput: 'https://example.com',
+    exportOptions: { format: 'png', sizePx: 1024 },
+  });
+  const view = render(<BulkPanel />);
+  const toggle = screen.getByRole('button', {
+    name: 'Export options, PNG, 1024 px',
+  });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  const drawerId = toggle.getAttribute('aria-controls');
+  expect(drawerId).toBeTruthy();
+  expect(document.getElementById(drawerId!)).toBeNull();
+
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(document.getElementById(drawerId!)).toBeTruthy();
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Size' }), {
+    target: { value: 'custom' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Size in pixels' }), {
+    target: { value: '17' },
+  });
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Generate ZIP' })
+      .disabled,
+  ).toBe(true);
+  expect(
+    screen.getByText('Choose a whole number from 64 to 8192.'),
+  ).toBeTruthy();
+
+  const invalidToggle = screen.getByRole('button', {
+    name: 'Export options, PNG, 17 px',
+  });
+  fireEvent.click(invalidToggle);
+  expect(invalidToggle.getAttribute('aria-expanded')).toBe('true');
+  expect(
+    screen.getByText('Choose a whole number from 64 to 8192.'),
+  ).toBeTruthy();
+
+  // Arriving in Bulk with an already-wrong size opens the export drawer too.
+  view.unmount();
+  render(<BulkPanel />);
+  const reopenedToggle = screen.getByRole('button', {
+    name: 'Export options, PNG, 17 px',
+  });
+  expect(reopenedToggle.getAttribute('aria-expanded')).toBe('true');
+  expect(
+    screen.getByText('Choose a whole number from 64 to 8192.'),
+  ).toBeTruthy();
+
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Size in pixels' }), {
+    target: { value: '1024' },
+  });
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Generate ZIP' })
+      .disabled,
+  ).toBe(false);
+  const validToggle = screen.getByRole('button', {
+    name: 'Export options, PNG, 1024 px',
+  });
+  expect(validToggle.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(validToggle);
+  expect(validToggle.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('keeps bulk status live regions mounted before the first message and during generation', async () => {
+  vi.mocked(createBatchZip).mockImplementation(
+    (_rows, options) =>
+      new Promise((_resolve, reject) => {
+        options.onProgress?.(1, 2);
+        options.signal?.addEventListener(
+          'abort',
+          () => reject(new Error('cancelled')),
+          { once: true },
+        );
+      }),
+  );
+  useAppStore.setState({ bulkInput: 'one\ntwo' });
+  const view = render(<BulkPanel />);
+  const initialStatuses = Array.from(
+    view.container.querySelectorAll('[role="status"]'),
+  );
+  const summaryNode = screen.getByText('2 codes, 0 errors');
+  expect(initialStatuses).toContain(summaryNode);
+
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'x'.repeat(10 * 1024 * 1024 + 1) },
+  });
+  const messageNode = screen.getByText('Bulk input must be 10 MiB or smaller.');
+  expect(messageNode.getAttribute('role')).toBe('status');
+  expect(initialStatuses).toContain(messageNode);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Generate ZIP' }));
+  expect(view.container.contains(summaryNode)).toBe(true);
+  expect(messageNode.textContent).toBe('Generating codes…');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await screen.findByText('Generation cancelled.');
+  expect(messageNode.textContent).toBe('Generation cancelled.');
+  expect(view.container.contains(summaryNode)).toBe(true);
+});

@@ -1,5 +1,12 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createEmptyPayload, validatePayload } from '../core/payloads';
 import { svgToPngBlob } from '../core/export/png';
 import { emptyPreviewState, PreviewCard } from './PreviewCard';
@@ -7,8 +14,10 @@ import { useAppStore } from './store';
 
 vi.mock('../core/export/png', () => ({ svgToPngBlob: vi.fn() }));
 
+beforeEach(() => useAppStore.setState(useAppStore.getInitialState()));
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -73,4 +82,37 @@ it('names the wrong field beside the empty code, as Wi-Fi does', () => {
   expect(emptyPreviewState(contact, '', validatePayload(contact)).message).toBe(
     'Complete the fields to see the code.',
   );
+});
+
+it('keeps live regions mounted for content too long and export messages', async () => {
+  Object.defineProperty(URL, 'createObjectURL', {
+    value: vi.fn(() => 'blob:download'),
+    configurable: true,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    value: vi.fn(),
+    configurable: true,
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  useAppStore.setState({ exportOptions: { format: 'svg', sizePx: 1024 } });
+
+  const view = render(<PreviewCard />);
+  const initialStatuses = Array.from(
+    view.container.querySelectorAll('[role="status"]'),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Download SVG' }));
+  const downloadStatus = await screen.findByText('Download ready.');
+  expect(downloadStatus.getAttribute('role')).toBe('status');
+  expect(initialStatuses).toContain(downloadStatus);
+
+  act(() => {
+    useAppStore.getState().updatePayload('text', 'x'.repeat(5000));
+  });
+  const tooLongText =
+    'Content is too long. Shorten it or choose a lower error correction level.';
+  const tooLongStatus = await waitFor(() => screen.getByText(tooLongText));
+  expect(tooLongStatus.getAttribute('role')).toBe('status');
+  expect(initialStatuses).toContain(tooLongStatus);
+  expect(screen.getAllByText(tooLongText)).toHaveLength(1);
 });

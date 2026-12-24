@@ -84,70 +84,96 @@ export function useScanCheck(
   return { state, result, checksPngSize, size };
 }
 
-/** The one live region: the short state is announced exactly once. */
+/** The one live region: stays mounted and announces the short state once. */
 function ScanRow({
   state,
   checksPngSize,
   size,
 }: {
-  state: 'checking' | 'ok' | 'warn';
+  state: 'idle' | 'checking' | 'ok' | 'warn';
   checksPngSize: boolean;
   size: number;
 }) {
   return (
     <p
       role="status"
-      className={`scan-status-row${state === 'warn' ? ' scan-status-row--warn' : ''}`}
+      className={
+        state === 'idle'
+          ? 'sr-only'
+          : `scan-status-row${state === 'warn' ? ' scan-status-row--warn' : ''}`
+      }
     >
-      {state === 'ok' && (
-        <CheckIcon className="scan-status-icon" data-scan-icon="check" />
+      {state === 'idle' ? (
+        'Enter valid content to check scanning.'
+      ) : (
+        <>
+          {state === 'ok' && (
+            <CheckIcon className="scan-status-icon" data-scan-icon="check" />
+          )}
+          {state === 'warn' && (
+            <WarningIcon
+              className="scan-status-icon"
+              data-scan-icon="warning"
+            />
+          )}
+          {state === 'checking' && (
+            <span
+              className="scan-status-dot"
+              data-scan-icon="checking"
+              aria-hidden="true"
+            />
+          )}
+          <span className="sr-only">
+            {checksPngSize ? `${size} px PNG scan · ` : 'Preview scan · '}
+          </span>
+          <span>
+            {state === 'checking'
+              ? 'Checking…'
+              : state === 'ok'
+                ? 'Scannable'
+                : 'May not scan'}
+          </span>
+        </>
       )}
-      {state === 'warn' && (
-        <WarningIcon className="scan-status-icon" data-scan-icon="warning" />
-      )}
-      {state === 'checking' && (
-        <span
-          className="scan-status-dot"
-          data-scan-icon="checking"
-          aria-hidden="true"
-        />
-      )}
-      <span className="sr-only">
-        {checksPngSize ? `${size} px PNG scan · ` : 'Preview scan · '}
-      </span>
-      <span>
-        {state === 'checking'
-          ? 'Checking…'
-          : state === 'ok'
-            ? 'Scannable'
-            : 'May not scan'}
-      </span>
     </p>
   );
 }
 
 /** The reasons of a warning: plain text, never a second announcement. */
-function ScanWarnings({ warnings }: { warnings: string[] }) {
+function ScanWarnings({
+  warnings,
+  testedSize,
+}: {
+  warnings: string[];
+  testedSize?: number;
+}) {
+  const firstWarning = warnings[0] ?? '';
   return (
     <>
-      <p className="scan-status-note">{warnings[0]}</p>
-      <details className="scan-status-details">
-        <summary
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.currentTarget.parentElement?.removeAttribute('open');
-              event.stopPropagation();
-            }
-          }}
-        >
-          All scan warnings ({warnings.length})
-        </summary>
-        <ul>
-          {warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
-          ))}
-        </ul>
-      </details>
+      <p className="scan-status-note">
+        {testedSize !== undefined
+          ? `Tested at ${testedSize} px PNG.${firstWarning ? ` ${firstWarning}` : ''}`
+          : firstWarning}
+      </p>
+      {!!warnings.length && (
+        <details className="scan-status-details">
+          <summary
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.currentTarget.parentElement?.removeAttribute('open');
+                event.stopPropagation();
+              }
+            }}
+          >
+            All scan warnings ({warnings.length})
+          </summary>
+          <ul>
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
@@ -167,21 +193,17 @@ export function ScanStatus({
     pngSize,
   );
 
-  if (state === 'idle') {
-    return (
-      <div className="scan-status" data-scan-state="idle">
-        <p className="sr-only" role="status">
-          Enter valid content to check scanning.
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <div className="scan-status" data-scan-state={state}>
+    <div
+      className={`scan-status${state === 'idle' ? ' sr-only' : ''}`}
+      data-scan-state={state}
+    >
       <ScanRow state={state} checksPngSize={checksPngSize} size={size} />
-      {state === 'warn' && !!result?.warnings.length && (
-        <ScanWarnings warnings={result.warnings} />
+      {state === 'warn' && (!!result?.warnings.length || checksPngSize) && (
+        <ScanWarnings
+          warnings={result?.warnings ?? []}
+          testedSize={checksPngSize ? size : undefined}
+        />
       )}
     </div>
   );
@@ -198,9 +220,11 @@ export function ScanBadge({
   pngSize?: number;
 }) {
   const { state, checksPngSize, size } = useScanCheck(svg, expected, pngSize);
-  if (state === 'idle') return null;
   return (
-    <div className="scan-status" data-scan-state={state}>
+    <div
+      className={`scan-status${state === 'idle' ? ' sr-only' : ''}`}
+      data-scan-state={state}
+    >
       <ScanRow state={state} checksPngSize={checksPngSize} size={size} />
     </div>
   );
@@ -216,11 +240,19 @@ export function ScanReasons({
   expected: string;
   pngSize?: number;
 }) {
-  const { state, result } = useScanCheck(svg, expected, pngSize);
-  if (state !== 'warn' || !result?.warnings.length) return null;
+  const { state, result, checksPngSize, size } = useScanCheck(
+    svg,
+    expected,
+    pngSize,
+  );
+  if (state !== 'warn' || (!result?.warnings.length && !checksPngSize))
+    return null;
   return (
     <div className="scan-status" data-scan-state={state}>
-      <ScanWarnings warnings={result.warnings} />
+      <ScanWarnings
+        warnings={result?.warnings ?? []}
+        testedSize={checksPngSize ? size : undefined}
+      />
     </div>
   );
 }

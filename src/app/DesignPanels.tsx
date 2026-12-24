@@ -359,9 +359,47 @@ export function LogoPanel() {
     setMessage('Logo removed.');
   }
 
+  const statusText = message
+    ? message
+    : design.logo && logoLevelRaised
+      ? 'Error correction raised to H for the logo.'
+      : '';
+
   return (
-    <div>
-      {!design.logo && (
+    <div
+      className={design.logo ? 'logo-added' : undefined}
+      data-drag-over={
+        design.logo ? (drop.dragOver ? 'true' : 'false') : undefined
+      }
+      {...(design.logo ? drop.handlers : {})}
+    >
+      {design.logo ? (
+        <div className="logo-file-row">
+          <img
+            className="logo-thumb"
+            src={design.logo.src}
+            alt=""
+            width="52"
+            height="52"
+          />
+          <label
+            className={`btn-secondary logo-choose${busy ? ' logo-choose--busy' : ''}`}
+          >
+            <input
+              className="sr-only"
+              type="file"
+              aria-label="Choose another image"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              disabled={busy}
+              onChange={(event) => {
+                void upload(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+            Choose another image
+          </label>
+        </div>
+      ) : (
         <FileDropZone
           label="Upload logo"
           buttonLabel={
@@ -377,51 +415,19 @@ export function LogoPanel() {
           onFile={(file) => void upload(file)}
         />
       )}
-      {message && (
-        <p
-          className={`status-line${isError ? ' status-line--error' : ''}`}
-          role="status"
-        >
-          {isError && <WarningIcon />}
-          <span>{message}</span>
-        </p>
-      )}
+      <p
+        className={
+          statusText
+            ? `status-line${isError ? ' status-line--error' : ''}`
+            : 'sr-only'
+        }
+        role="status"
+      >
+        {isError && statusText && <WarningIcon />}
+        <span>{statusText}</span>
+      </p>
       {design.logo && (
-        <div
-          className="logo-added"
-          data-drag-over={drop.dragOver ? 'true' : 'false'}
-          {...drop.handlers}
-        >
-          <div className="logo-file-row">
-            <img
-              className="logo-thumb"
-              src={design.logo.src}
-              alt=""
-              width="52"
-              height="52"
-            />
-            <label
-              className={`btn-secondary logo-choose${busy ? ' logo-choose--busy' : ''}`}
-            >
-              <input
-                className="sr-only"
-                type="file"
-                aria-label="Choose another image"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                disabled={busy}
-                onChange={(event) => {
-                  void upload(event.target.files?.[0]);
-                  event.target.value = '';
-                }}
-              />
-              Choose another image
-            </label>
-          </div>
-          {logoLevelRaised && (
-            <p className="status-line" role="status">
-              Error correction raised to H for the logo.
-            </p>
-          )}
+        <>
           <div className="fields-two">
             <RangeField
               label="Logo size"
@@ -456,7 +462,7 @@ export function LogoPanel() {
               Remove logo
             </button>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
@@ -519,11 +525,15 @@ export function AdvancedPanel() {
           }}
         />
       </div>
-      {blocked.length > 0 && (
-        <p className="status-line" id={levelNoteId} role="status">
-          {`With this logo our test cannot read level ${blocked.join(' or ')}. A smaller logo can make ${blocked.length > 1 ? 'them' : 'it'} work again.`}
-        </p>
-      )}
+      <p
+        className={blocked.length > 0 ? 'status-line' : 'sr-only'}
+        id={levelNoteId}
+        role="status"
+      >
+        {blocked.length > 0
+          ? `With this logo our test cannot read level ${blocked.join(' or ')}. A smaller logo can make ${blocked.length > 1 ? 'them' : 'it'} work again.`
+          : ''}
+      </p>
       <button
         type="button"
         className="btn-danger-outline"
@@ -534,9 +544,15 @@ export function AdvancedPanel() {
       >
         Reset design
       </button>
-      {previousDesign && (
-        <div className="undo-bar" role="status">
-          <span>Design reset.</span>
+      <div
+        className={
+          previousDesign ? 'undo-bar' : restored ? 'status-line' : 'sr-only'
+        }
+      >
+        <span role="status">
+          {previousDesign ? 'Design reset.' : restored ? 'Design restored.' : ''}
+        </span>
+        {previousDesign && (
           <button
             type="button"
             className="btn-text"
@@ -547,13 +563,8 @@ export function AdvancedPanel() {
           >
             Undo
           </button>
-        </div>
-      )}
-      {!previousDesign && restored && (
-        <p className="status-line" role="status">
-          Design restored.
-        </p>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -624,21 +635,23 @@ export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
         const panelId = `${baseId}-${row.id}`;
         return (
           <section className="design-row" key={row.id}>
-            <button
-              type="button"
-              className="design-row-trigger"
-              aria-expanded={open}
-              aria-controls={panelId}
-              onClick={() => toggle(row.id)}
-            >
-              <span className="design-row-title">{row.title}</span>
-              <span className="design-row-value">
-                {open ? '' : row.summary}
-              </span>
-              <span className="design-row-icon" aria-hidden="true">
-                {open ? <MinusIcon /> : <PlusIcon />}
-              </span>
-            </button>
+            <h2 className="design-row-heading">
+              <button
+                type="button"
+                className="design-row-trigger"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={() => toggle(row.id)}
+              >
+                <span className="design-row-title">{row.title}</span>
+                <span className="design-row-value">
+                  {open ? '' : row.summary}
+                </span>
+                <span className="design-row-icon" aria-hidden="true">
+                  {open ? <MinusIcon /> : <PlusIcon />}
+                </span>
+              </button>
+            </h2>
             {open && (
               <div id={panelId} className="design-row-body">
                 {row.content}

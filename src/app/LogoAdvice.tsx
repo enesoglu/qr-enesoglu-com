@@ -7,18 +7,20 @@ import { useAppStore } from './store';
 export function LogoAdvice() {
   const { design, setDesign } = useAppStore();
   const levels = useLogoLevels();
-  if (levels?.[design.errorCorrection] !== 'logo') return null;
-  const level = strongestWorkingLevel(levels);
+  const unreadable = levels?.[design.errorCorrection] === 'logo';
+  const level = unreadable ? strongestWorkingLevel(levels) : null;
+  const text = unreadable
+    ? `The logo covers too much of this code: our test could not read it at level ${design.errorCorrection}. ${
+        level
+          ? `Level ${level} works with this logo.`
+          : 'No level works with this logo. Make the logo smaller or lower its padding.'
+      }`
+    : '';
   return (
-    <div className="logo-advice" role="status">
-      <p className="field-error">
-        <WarningIcon />
-        <span>
-          {`The logo covers too much of this code: our test could not read it at level ${design.errorCorrection}. `}
-          {level
-            ? `Level ${level} works with this logo.`
-            : 'No level works with this logo. Make the logo smaller or lower its padding.'}
-        </span>
+    <div className={unreadable ? 'logo-advice' : 'sr-only'}>
+      <p className="field-error" role="status">
+        {unreadable && <WarningIcon />}
+        <span>{text}</span>
       </p>
       {level && (
         <button

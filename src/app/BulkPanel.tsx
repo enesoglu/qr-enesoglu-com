@@ -30,7 +30,7 @@ export function BulkPanel() {
     setBulkHasHeader,
     design,
     exportOptions,
-    setMode,
+    editBulkDesign,
   } = useAppStore();
   const [settledInput, setSettledInput] = useState(bulkInput);
   useEffect(() => {
@@ -72,8 +72,13 @@ export function BulkPanel() {
   } | null>(null);
   const [announcedProgress, setAnnouncedProgress] = useState('');
   const [message, setMessage] = useState('');
-  const [showExport, setShowExport] = useState(false);
+  const invalidPngSize =
+    exportOptions.format === 'png' && !validPngSize(exportOptions.sizePx);
+  const [showExport, setShowExport] = useState(invalidPngSize);
+  const exportOpen = showExport || invalidPngSize;
   const bulkId = useId();
+  const exportDrawerId = `${bulkId}-export`;
+  const exportSummary = formatExportSummary(exportOptions);
   const controller = useRef<AbortController | null>(null);
   const uploadRequest = useRef(0);
   const lastAnnouncedAt = useRef(0);
@@ -217,27 +222,28 @@ export function BulkPanel() {
               ? `${progress.done} of ${progress.total}`
               : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}`}
           </h2>
-          {progress ? (
+          {progress && (
             <progress
               className="bulk-progress-bar"
               max={progress.total}
               value={progress.done}
               aria-label="Generation progress"
             />
-          ) : (
-            <p
-              className={
-                errorCount > 0 || pending
-                  ? `status-line${errorCount > 0 ? ' status-line--error' : ''}`
-                  : 'sr-only'
-              }
-              role="status"
-            >
-              {pending
+          )}
+          <p
+            className={
+              !progress && (errorCount > 0 || pending)
+                ? `status-line${errorCount > 0 ? ' status-line--error' : ''}`
+                : 'sr-only'
+            }
+            role="status"
+          >
+            {progress
+              ? ''
+              : pending
                 ? 'Checking input…'
                 : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}, ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
-            </p>
-          )}
+          </p>
           <p
             className="sr-only"
             aria-live="polite"
@@ -401,17 +407,18 @@ export function BulkPanel() {
               type="button"
               className="btn-text"
               disabled={!!progress}
-              onClick={() => setMode('Single')}
+              onClick={editBulkDesign}
             >
               Edit design
             </button>
           </div>
-          {previews[0]?.error && (
-            <p className="field-error" role="status">
-              <WarningIcon />
-              <span>{previews[0].error}</span>
-            </p>
-          )}
+          <p
+            className={previews[0]?.error ? 'field-error' : 'sr-only'}
+            role="status"
+          >
+            {previews[0]?.error && <WarningIcon />}
+            <span>{previews[0]?.error ?? ''}</span>
+          </p>
 
           <div className="bulk-export-row">
             <button
@@ -422,8 +429,7 @@ export function BulkPanel() {
                 pending ||
                 !!parsed.blockingError ||
                 !parsed.rows.length ||
-                (exportOptions.format === 'png' &&
-                  !validPngSize(exportOptions.sizePx))
+                invalidPngSize
               }
               onClick={() => void generate()}
             >
@@ -432,26 +438,32 @@ export function BulkPanel() {
             <button
               type="button"
               className="btn-summary-toggle"
-              aria-expanded={showExport}
+              aria-label={`Export options, ${exportSummary}`}
+              aria-expanded={exportOpen}
+              aria-controls={exportDrawerId}
               disabled={!!progress}
-              onClick={() => setShowExport((open) => !open)}
+              onClick={() =>
+                setShowExport((open) => (invalidPngSize ? true : !open))
+              }
             >
-              {formatExportSummary(exportOptions)}
+              {exportSummary}
             </button>
           </div>
 
-          {showExport && (
-            <fieldset className="bulk-export-drawer" disabled={!!progress}>
+          {exportOpen && (
+            <fieldset
+              id={exportDrawerId}
+              className="bulk-export-drawer"
+              disabled={!!progress}
+            >
               <legend className="sr-only">Export options</legend>
-              <ExportOptions />
+              <ExportOptions onEdit={() => setShowExport(true)} />
             </fieldset>
           )}
 
-          {message && (
-            <p className="status-line" role="status">
-              {message}
-            </p>
-          )}
+          <p className={message ? 'status-line' : 'sr-only'} role="status">
+            {message}
+          </p>
         </div>
       </div>
     </section>

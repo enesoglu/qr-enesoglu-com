@@ -128,6 +128,7 @@ export function ContentHero({
 
   return (
     <section className="content-hero" aria-label="QR content">
+      <h2 className="sr-only">Content</h2>
       <label className="hero-eyebrow" htmlFor={id}>
         {labels[primaryField] ?? primaryField}
       </label>

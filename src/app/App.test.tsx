@@ -16,6 +16,7 @@ beforeEach(() => {
   useAppStore.setState({
     activeKind: 'text',
     mode: 'Single',
+    editingBulkDesign: false,
     design: defaultDesign(),
     previousDesign: null,
     logoLevelRaised: false,
@@ -302,4 +303,161 @@ it('opens bulk tools and returns to the single editor', async () => {
   await screen.findByText('0 codes, 0 errors');
   fireEvent.click(screen.getByRole('button', { name: 'Edit design' }));
   expect(screen.getByLabelText('Text or URL')).toBeTruthy();
+});
+
+function mockPhoneViewport() {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+}
+
+it('shows phone design rows after Bulk Edit design even without a code, and hides them otherwise', async () => {
+  mockPhoneViewport();
+  useAppStore.setState({
+    payloads: {
+      ...useAppStore.getState().payloads,
+      text: { kind: 'text', text: '' },
+    },
+  });
+  render(<App />);
+  expect(screen.queryByRole('button', { name: /Colours/ })).toBeNull();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Bulk' }));
+  const editDesign = await screen.findByRole('button', { name: 'Edit design' });
+  fireEvent.click(editDesign);
+
+  expect(screen.getByRole('button', { name: /Colours/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Shapes/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Logo/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Advanced/ })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Bulk' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Single' }));
+  expect(screen.queryByRole('button', { name: /Colours/ })).toBeNull();
+});
+
+it('labels the phone export toggle with aria-controls and keeps it open while custom PNG size is wrong', () => {
+  mockPhoneViewport();
+  render(<App />);
+  const toggle = screen.getByRole('button', {
+    name: 'Export options, PNG, 1024 px',
+  });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  const drawerId = toggle.getAttribute('aria-controls');
+  expect(drawerId).toBeTruthy();
+  expect(document.getElementById(drawerId!)).toBeNull();
+
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(document.getElementById(drawerId!)).toBeTruthy();
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Size' }), {
+    target: { value: 'custom' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Size in pixels' }), {
+    target: { value: '17' },
+  });
+  expect(
+    screen
+      .getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
+      .disabled,
+  ).toBe(true);
+  expect(
+    screen.getByText('Choose a whole number from 64 to 8192.'),
+  ).toBeTruthy();
+
+  const invalidToggle = screen.getByRole('button', {
+    name: 'Export options, PNG, 17 px',
+  });
+  fireEvent.click(invalidToggle);
+  expect(invalidToggle.getAttribute('aria-expanded')).toBe('true');
+  expect(
+    screen.getByText('Choose a whole number from 64 to 8192.'),
+  ).toBeTruthy();
+
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Size in pixels' }), {
+    target: { value: '1024' },
+  });
+  expect(
+    screen
+      .getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
+      .disabled,
+  ).toBe(false);
+  const validToggle = screen.getByRole('button', {
+    name: 'Export options, PNG, 1024 px',
+  });
+  expect(validToggle.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(validToggle);
+  expect(validToggle.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('exposes h2 headings for Content, Preview and every design row button on desktop and phone', () => {
+  for (const phone of [false, true]) {
+    if (phone) mockPhoneViewport();
+    render(<App />);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Content' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Preview' }),
+    ).toBeTruthy();
+    for (const title of ['Colours', 'Shapes', 'Logo', 'Advanced']) {
+      const pattern = new RegExp(`^${title}`);
+      const heading = screen.getByRole('heading', { level: 2, name: pattern });
+      const button = screen.getByRole('button', { name: pattern });
+      expect(heading.contains(button)).toBe(true);
+    }
+    cleanup();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps the logo status live region mounted across upload, raised level and removal', async () => {
+  class LoadedImage {
+    naturalWidth = 200;
+    naturalHeight = 100;
+    onload: (() => void) | null = null;
+    set src(_value: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  vi.stubGlobal('Image', LoadedImage);
+  render(<App />);
+  const logoTrigger = screen.getByRole('button', { name: /Logo/ });
+  fireEvent.click(logoTrigger);
+  const logoPanel = document.getElementById(
+    logoTrigger.getAttribute('aria-controls')!,
+  )!;
+  const initialStatuses = logoPanel.querySelectorAll('[role="status"]');
+  expect(initialStatuses).toHaveLength(1);
+  const statusNode = initialStatuses[0];
+  expect(statusNode.textContent).toBe('');
+
+  fireEvent.change(screen.getByLabelText('Upload logo'), {
+    target: { files: [new File(['image'], 'logo.png', { type: 'image/png' })] },
+  });
+  await waitFor(() =>
+    expect(statusNode.textContent).toBe(
+      'Error correction raised to H for the logo.',
+    ),
+  );
+  expect(logoPanel.querySelectorAll('[role="status"]')).toHaveLength(1);
+  expect(logoPanel.querySelector('[role="status"]')).toBe(statusNode);
+  expect(
+    screen.getAllByText('Error correction raised to H for the logo.'),
+  ).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
+  expect(statusNode.textContent).toBe('Logo removed.');
+  expect(logoPanel.querySelector('[role="status"]')).toBe(statusNode);
 });

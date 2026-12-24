@@ -496,3 +496,17 @@ test('ties custom PNG size and bulk textarea errors to their fields via aria-des
     /\bsr-only\b/,
   );
 });
+
+test('shows phone design rows after Bulk Edit design even when Single content is empty', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByLabel('Text or URL').fill('');
+  await expect(page.getByRole('button', { name: /Colours/ })).toHaveCount(0);
+
+  await page.getByRole('radio', { name: 'Bulk', exact: true }).check();
+  await page.getByRole('button', { name: 'Edit design', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Colours/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Advanced/ })).toBeVisible();
+});

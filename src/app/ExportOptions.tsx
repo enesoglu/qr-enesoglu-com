@@ -18,12 +18,16 @@ export function formatExportSummary(
     : `PNG, ${exportOptions.sizePx} px`;
 }
 
-export function ExportOptions() {
+export function ExportOptions({ onEdit }: { onEdit?: () => void }) {
   const { exportOptions, setExport } = useAppStore();
   const errorId = useId();
   const customSize =
     exportOptions.customSize || !pngPresets.includes(exportOptions.sizePx);
   const validSize = validPngSize(exportOptions.sizePx);
+  const updateExport = (options: Partial<Preferences['exportOptions']>) => {
+    onEdit?.();
+    setExport(options);
+  };
   return (
     <>
       <RadioGroup
@@ -32,7 +36,7 @@ export function ExportOptions() {
         value={exportOptions.format}
         options={['png', 'svg'] as const}
         formatLabel={(option) => option.toUpperCase()}
-        onChange={(format) => setExport({ format })}
+        onChange={(format) => updateExport({ format })}
       />
       {exportOptions.format === 'png' && (
         <>
@@ -44,7 +48,7 @@ export function ExportOptions() {
                 value={customSize ? 'custom' : exportOptions.sizePx}
                 onChange={(event) => {
                   const isCustom = event.target.value === 'custom';
-                  setExport({
+                  updateExport({
                     customSize: isCustom,
                     sizePx: isCustom ? 1500 : Number(event.target.value),
                   });
@@ -73,7 +77,7 @@ export function ExportOptions() {
                 aria-invalid={!validSize}
                 aria-describedby={!validSize ? errorId : undefined}
                 onChange={(event) =>
-                  setExport({
+                  updateExport({
                     sizePx: Number(event.target.value),
                     customSize: true,
                   })
@@ -81,12 +85,16 @@ export function ExportOptions() {
               />
             </label>
           )}
-          {!validSize && (
-            <p className="field-error" id={errorId} role="status">
-              <WarningIcon />
-              <span>Choose a whole number from 64 to 8192.</span>
-            </p>
-          )}
+          <p
+            className={!validSize ? 'field-error' : 'sr-only'}
+            id={errorId}
+            role="status"
+          >
+            {!validSize && <WarningIcon />}
+            <span>
+              {!validSize ? 'Choose a whole number from 64 to 8192.' : ''}
+            </span>
+          </p>
         </>
       )}
     </>

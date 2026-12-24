@@ -59,11 +59,13 @@ interface AppState {
   logoLevelRaised: boolean;
   exportOptions: Preferences['exportOptions'];
   mode: 'Single' | 'Bulk';
+  editingBulkDesign: boolean;
   setKind: (kind: PayloadKind) => void;
   updatePayload: (field: string, value: string | boolean) => void;
   setDesign: (design: QrDesign) => void;
   setExport: (options: Partial<AppState['exportOptions']>) => void;
   setMode: (mode: AppState['mode']) => void;
+  editBulkDesign: () => void;
   setLogo: (logo: LogoOptions | null) => boolean;
   resetDesign: () => void;
   undoResetDesign: () => void;
@@ -93,6 +95,7 @@ export function createAppStore() {
         logoLevelRaised: false,
         exportOptions: { format: 'png', sizePx: 1024 },
         mode: 'Single',
+        editingBulkDesign: false,
         setKind: (activeKind) => set({ activeKind }),
         updatePayload: (field, value) =>
           set((state) => ({
@@ -119,7 +122,8 @@ export function createAppStore() {
           set((state) => ({
             exportOptions: { ...state.exportOptions, ...options },
           })),
-        setMode: (mode) => set({ mode }),
+        setMode: (mode) => set({ mode, editingBulkDesign: false }),
+        editBulkDesign: () => set({ mode: 'Single', editingBulkDesign: true }),
         setLogo: (logo) => {
           let raised = false;
           set((state) => {

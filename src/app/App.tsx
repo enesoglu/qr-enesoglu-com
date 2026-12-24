@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { RadioGroup } from '../components/Controls';
 import { QrBrandMark } from '../components/Icons';
 import {
@@ -69,7 +69,12 @@ function MobileSingleWorkspace({
     exportOptions,
     exportImage,
   } = useQrPreview();
-  const [showExport, setShowExport] = useState(false);
+  const editingBulkDesign = useAppStore((state) => state.editingBulkDesign);
+  const invalidPngSize = exportOptions.format === 'png' && !validSize;
+  const [showExport, setShowExport] = useState(invalidPngSize);
+  const exportOpen = showExport || invalidPngSize;
+  const exportDrawerId = useId();
+  const exportSummary = formatExportSummary(exportOptions);
 
   return (
     <div className="single-mobile">
@@ -78,6 +83,7 @@ function MobileSingleWorkspace({
         className="mobile-preview-sticky"
         aria-label="QR preview and download"
       >
+        <h2 className="sr-only">Preview</h2>
         <div
           className={`mobile-preview-grid${rendered.svg ? '' : ' mobile-preview-grid--empty'}`}
         >
@@ -90,40 +96,50 @@ function MobileSingleWorkspace({
             pending={pending}
             emptyIcon={emptyState.icon}
           />
-          {rendered.svg ? (
-            <div className="mobile-preview-meta">
-              <ScanBadge
-                svg={pending ? '' : rendered.svg}
-                expected={expected}
-                pngSize={
-                  exportOptions.format === 'png' && validSize
-                    ? exportOptions.sizePx
-                    : undefined
-                }
-              />
-              <button
-                type="button"
-                className="btn-summary-toggle"
-                aria-expanded={showExport}
-                onClick={() => setShowExport((open) => !open)}
-              >
-                {formatExportSummary(exportOptions)}
-              </button>
-              {canCopy && (
+          <div className="mobile-preview-meta">
+            <ScanBadge
+              svg={pending ? '' : rendered.svg}
+              expected={expected}
+              pngSize={
+                exportOptions.format === 'png' && validSize
+                  ? exportOptions.sizePx
+                  : undefined
+              }
+            />
+            <p
+              className={rendered.svg ? 'sr-only' : 'empty-preview-text'}
+              role="status"
+            >
+              {rendered.svg ? '' : emptyState.message}
+            </p>
+            {rendered.svg && (
+              <>
                 <button
                   type="button"
-                  className="btn-secondary"
-                  aria-label="Copy image"
-                  disabled={!ready || !validSize}
-                  onClick={() => void exportImage(true)}
+                  className="btn-summary-toggle"
+                  aria-label={`Export options, ${exportSummary}`}
+                  aria-expanded={exportOpen}
+                  aria-controls={exportDrawerId}
+                  onClick={() =>
+                    setShowExport((open) => (invalidPngSize ? true : !open))
+                  }
                 >
-                  Copy
+                  {exportSummary}
                 </button>
-              )}
-            </div>
-          ) : (
-            <p className="empty-preview-text">{emptyState.message}</p>
-          )}
+                {canCopy && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    aria-label="Copy image"
+                    disabled={!ready || !validSize}
+                    onClick={() => void exportImage(true)}
+                  >
+                    Copy
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
         {rendered.svg && (
           <ScanReasons
@@ -136,13 +152,13 @@ function MobileSingleWorkspace({
             }
           />
         )}
-        {rendered.svg && showExport && (
-          <div className="mobile-export-drawer">
-            <ExportOptions />
+        {rendered.svg && exportOpen && (
+          <div id={exportDrawerId} className="mobile-export-drawer">
+            <ExportOptions onEdit={() => setShowExport(true)} />
           </div>
         )}
       </aside>
-      {(rendered.svg || rendered.tooLong) && (
+      {(rendered.svg || rendered.tooLong || editingBulkDesign) && (
         <DesignAccordion isDesktop={false} />
       )}
       <div className="mobile-download-wrap">
@@ -161,11 +177,9 @@ function MobileSingleWorkspace({
             instead.
           </p>
         )}
-        {message && (
-          <p className="status-line" role="status">
-            {message}
-          </p>
-        )}
+        <p className={message ? 'status-line' : 'sr-only'} role="status">
+          {message}
+        </p>
       </div>
     </div>
   );
