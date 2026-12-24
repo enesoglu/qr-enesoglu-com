@@ -562,18 +562,22 @@ type DesignRowId = 'colours' | 'shapes' | 'logo' | 'advanced';
 
 export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
   const design = useAppStore((state) => state.design);
+  const activeKind = useAppStore((state) => state.activeKind);
   const baseId = useId();
   const [userOverrides, setUserOverrides] = useState<
     Partial<Record<DesignRowId, boolean>>
   >({});
 
+  // On desktop Colours starts open, except for Contact where the form leads.
+  const defaultsColoursOpen = isDesktop && activeKind !== 'contact';
+
   const isOpen = (id: DesignRowId): boolean =>
-    userOverrides[id] ?? (isDesktop && id === 'colours');
+    userOverrides[id] ?? (defaultsColoursOpen && id === 'colours');
 
   const toggle = (id: DesignRowId) =>
     setUserOverrides((current) => ({
       ...current,
-      [id]: !(current[id] ?? (isDesktop && id === 'colours')),
+      [id]: !(current[id] ?? (defaultsColoursOpen && id === 'colours')),
     }));
 
   const compact = !isDesktop;

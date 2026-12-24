@@ -426,6 +426,13 @@ a {
   font-size: 16px;
 }
 
+/* Reset design fills the phone width and keeps its natural width on desktop. */
+@media (max-width: 1023px) {
+  .btn-danger-outline {
+    width: 100%;
+  }
+}
+
 .btn-text {
   display: inline-flex;
   align-items: center;

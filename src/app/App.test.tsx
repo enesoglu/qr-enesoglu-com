@@ -115,6 +115,16 @@ it('keeps rare settings closed with their current values and updates summaries a
   expect(shapesTrigger.textContent).toContain('Rounded body, square corners');
 });
 
+it('opens desktop Colours for every type except Contact', () => {
+  render(<App />);
+  const colours = screen.getByRole('button', { name: /Colours/ });
+  expect(colours.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(screen.getByRole('radio', { name: 'Contact' }));
+  expect(colours.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(screen.getByRole('radio', { name: 'Wi-Fi' }));
+  expect(colours.getAttribute('aria-expanded')).toBe('true');
+});
+
 it('loads a logo locally, shows drag-over feedback without a raw file input, and raises ECC', async () => {
   class LoadedImage {
     naturalWidth = 200;
