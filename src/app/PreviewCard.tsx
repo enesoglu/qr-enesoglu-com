@@ -310,13 +310,12 @@ export function PreviewCard() {
             </button>
           )}
         </div>
-        <p
-          className={svgCopySizeError ? 'field-error' : 'sr-only'}
-          role="status"
-        >
-          {svgCopySizeError && <WarningIcon />}
-          <span>{svgCopySizeError}</span>
-        </p>
+        {svgCopySizeError && (
+          <p className="field-error" role="status">
+            <WarningIcon />
+            <span>{svgCopySizeError}</span>
+          </p>
+        )}
         <LogoAdvice />
         {!canCopy && (
           <p className="status-line">

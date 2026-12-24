@@ -87,14 +87,12 @@ export function ExportOptions({ onEdit }: { onEdit?: () => void }) {
               />
             </label>
           )}
-          <p
-            className={!validSize ? 'field-error' : 'sr-only'}
-            id={errorId}
-            role="status"
-          >
-            {!validSize && <WarningIcon />}
-            <span>{!validSize ? pngSizeError : ''}</span>
-          </p>
+          {!validSize && (
+            <p className="field-error" id={errorId} role="status">
+              <WarningIcon />
+              <span>{pngSizeError}</span>
+            </p>
+          )}
         </>
       )}
     </>

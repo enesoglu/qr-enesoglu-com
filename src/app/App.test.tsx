@@ -358,6 +358,9 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
   const drawer = document.getElementById(drawerId!);
   expect(drawer).toBeTruthy();
   expect(drawer?.hidden).toBe(true);
+  expect(
+    document.querySelectorAll('.mobile-preview-sticky [role="status"]'),
+  ).toHaveLength(1);
 
   fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
