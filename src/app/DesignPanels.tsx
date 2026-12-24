@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Checkbox,
   ColorInput,
@@ -316,31 +316,44 @@ export async function readLogo(file: File): Promise<LogoOptions> {
   return { src, aspectRatio, size: 0.16, padding: 1, clearModules: true };
 }
 
-export function LogoPanel() {
+const raisedLevelNote = 'Error correction raised to H for the logo.';
+
+type LogoUploadStatus =
+  | { kind: 'reading' }
+  | { kind: 'added'; raised: boolean }
+  | { kind: 'removed' }
+  | { kind: 'error'; text: string };
+
+const nextTick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+function useLogoUpload() {
   const { design, setLogo, logoLevelRaised } = useAppStore();
-  const [message, setMessage] = useState('');
-  const [isError, setIsError] = useState(false);
+  const [status, setStatus] = useState<LogoUploadStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
-  const drop = useFileDrop(busy, (file) => void upload(file));
+
+  useEffect(
+    () => () => {
+      request.current++;
+    },
+    [],
+  );
 
   async function upload(file?: File) {
     if (!file) return;
     const token = ++request.current;
     setBusy(true);
-    setIsError(false);
-    setMessage('Reading image…');
+    setStatus({ kind: 'reading' });
     try {
-      const logo = await readLogo(file);
+      const [logo] = await Promise.all([readLogo(file), nextTick()]);
       if (request.current === token) {
-        // A raised level explains itself in its own note; no message needed.
-        if (setLogo(logo)) setMessage('');
-        else setMessage('Logo added.');
+        const raised = setLogo(logo);
+        setStatus({ kind: 'added', raised });
       }
     } catch (error) {
+      await nextTick();
       if (request.current === token) {
-        setIsError(true);
-        setMessage(errorMessage(error));
+        setStatus({ kind: 'error', text: errorMessage(error) });
       }
     } finally {
       if (request.current === token) setBusy(false);
@@ -354,16 +367,79 @@ export function LogoPanel() {
   function removeLogo() {
     request.current++;
     setBusy(false);
-    setIsError(false);
     setLogo(null);
-    setMessage('Logo removed.');
+    setStatus({ kind: 'removed' });
   }
 
-  const statusText = message
-    ? message
-    : design.logo && logoLevelRaised
-      ? 'Error correction raised to H for the logo.'
-      : '';
+  const isError = status?.kind === 'error';
+  const liveText =
+    status === null
+      ? ''
+      : status.kind === 'reading'
+        ? 'Reading image…'
+        : status.kind === 'added'
+          ? status.raised
+            ? design.logo && logoLevelRaised
+              ? raisedLevelNote
+              : ''
+            : 'Logo added.'
+          : status.kind === 'removed'
+            ? 'Logo removed.'
+            : status.text;
+
+  const showRaisedNote = Boolean(
+    design.logo && logoLevelRaised && liveText !== raisedLevelNote,
+  );
+
+  return {
+    design,
+    busy,
+    isError,
+    liveText,
+    showRaisedNote,
+    upload,
+    updateLogo,
+    removeLogo,
+  };
+}
+
+type LogoUpload = ReturnType<typeof useLogoUpload>;
+
+function LogoStatusMessage({
+  upload,
+  visible,
+  className,
+}: {
+  upload: LogoUpload;
+  visible: boolean;
+  className?: string;
+}) {
+  const show = visible && Boolean(upload.liveText);
+  return (
+    <p
+      className={
+        show
+          ? `status-line${upload.isError ? ' status-line--error' : ''}${className ? ` ${className}` : ''}`
+          : 'sr-only'
+      }
+      role="status"
+    >
+      {show && upload.isError && <WarningIcon />}
+      <span>{upload.liveText}</span>
+    </p>
+  );
+}
+
+function LogoPanelBody({ upload }: { upload: LogoUpload }) {
+  const {
+    design,
+    busy,
+    showRaisedNote,
+    upload: uploadFile,
+    updateLogo,
+    removeLogo,
+  } = upload;
+  const drop = useFileDrop(busy, (file) => void uploadFile(file));
 
   return (
     <div
@@ -392,7 +468,7 @@ export function LogoPanel() {
               accept="image/png,image/jpeg,image/webp,image/svg+xml"
               disabled={busy}
               onChange={(event) => {
-                void upload(event.target.files?.[0]);
+                void uploadFile(event.target.files?.[0]);
                 event.target.value = '';
               }}
             />
@@ -412,20 +488,10 @@ export function LogoPanel() {
           accept="image/png,image/jpeg,image/webp,image/svg+xml"
           disabled={busy}
           icon={<UploadIcon />}
-          onFile={(file) => void upload(file)}
+          onFile={(file) => void uploadFile(file)}
         />
       )}
-      <p
-        className={
-          statusText
-            ? `status-line${isError ? ' status-line--error' : ''}`
-            : 'sr-only'
-        }
-        role="status"
-      >
-        {isError && statusText && <WarningIcon />}
-        <span>{statusText}</span>
-      </p>
+      {showRaisedNote && <p className="status-line">{raisedLevelNote}</p>}
       {design.logo && (
         <>
           <div className="fields-two">
@@ -465,6 +531,16 @@ export function LogoPanel() {
         </>
       )}
     </div>
+  );
+}
+
+export function LogoPanel() {
+  const upload = useLogoUpload();
+  return (
+    <>
+      <LogoStatusMessage upload={upload} visible />
+      <LogoPanelBody upload={upload} />
+    </>
   );
 }
 
@@ -544,15 +620,9 @@ export function AdvancedPanel() {
       >
         Reset design
       </button>
-      <div
-        className={
-          previousDesign ? 'undo-bar' : restored ? 'status-line' : 'sr-only'
-        }
-      >
-        <span role="status">
-          {previousDesign ? 'Design reset.' : restored ? 'Design restored.' : ''}
-        </span>
-        {previousDesign && (
+      {previousDesign && (
+        <div className="undo-bar" role="status">
+          <span>Design reset.</span>
           <button
             type="button"
             className="btn-text"
@@ -563,8 +633,13 @@ export function AdvancedPanel() {
           >
             Undo
           </button>
-        )}
-      </div>
+        </div>
+      )}
+      {!previousDesign && restored && (
+        <p className="status-line" role="status">
+          Design restored.
+        </p>
+      )}
     </div>
   );
 }
@@ -574,6 +649,7 @@ type DesignRowId = 'colours' | 'shapes' | 'logo' | 'advanced';
 export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
   const design = useAppStore((state) => state.design);
   const activeKind = useAppStore((state) => state.activeKind);
+  const logoUpload = useLogoUpload();
   const baseId = useId();
   const [userOverrides, setUserOverrides] = useState<
     Partial<Record<DesignRowId, boolean>>
@@ -614,7 +690,7 @@ export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
       id: 'logo',
       title: 'Logo',
       summary: logoSummary(design),
-      content: <LogoPanel />,
+      content: <LogoPanelBody upload={logoUpload} />,
     },
     {
       id: 'advanced',
@@ -652,6 +728,13 @@ export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
                 </span>
               </button>
             </h2>
+            {row.id === 'logo' && (
+              <LogoStatusMessage
+                upload={logoUpload}
+                visible={open}
+                className="logo-row-status"
+              />
+            )}
             {open && (
               <div id={panelId} className="design-row-body">
                 {row.content}

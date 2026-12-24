@@ -1,10 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { LockIcon, QrPlaceholderIcon } from '../components/Icons';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { LockIcon, QrPlaceholderIcon, WarningIcon } from '../components/Icons';
 import { validatePayload } from '../core/payloads';
 import { svgToPngBlob } from '../core/export/png';
 import type { Payload, PayloadIssue } from '../core/types';
 import { LogoAdvice } from './LogoAdvice';
-import { ExportOptions, validPngSize } from './ExportOptions';
+import { ExportOptions, pngSizeError, validPngSize } from './ExportOptions';
 import { ScanStatus } from './ScanStatus';
 import {
   encodedData,
@@ -13,6 +13,8 @@ import {
   previewSvg,
   useAppStore,
 } from './store';
+
+const nextTick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 export function downloadFilename(
   kind: string,
@@ -97,6 +99,14 @@ export function useQrPreview() {
   }));
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(
@@ -150,7 +160,8 @@ export function useQrPreview() {
         await navigator.clipboard.write([
           new ClipboardItem({ 'image/png': png }),
         ]);
-        setMessage('Image copied.');
+        await nextTick();
+        if (mounted.current) setMessage('Image copied.');
       } else {
         const blob =
           exportOptions.format === 'png'
@@ -164,12 +175,14 @@ export function useQrPreview() {
         anchor.click();
         anchor.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        setMessage('Download ready.');
+        await nextTick();
+        if (mounted.current) setMessage('Download ready.');
       }
     } catch (error) {
-      setMessage(errorMessage(error));
+      await nextTick();
+      if (mounted.current) setMessage(errorMessage(error));
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
 
@@ -257,6 +270,11 @@ export function PreviewCard() {
     exportImage,
   } = useQrPreview();
 
+  const svgCopySizeError =
+    canCopy && exportOptions.format === 'svg' && !validSize
+      ? `Copy image uses the PNG size. ${pngSizeError}`
+      : '';
+
   return (
     <aside className="preview-pane" aria-label="QR preview and download">
       <h2 className="sr-only">Preview</h2>
@@ -292,6 +310,13 @@ export function PreviewCard() {
             </button>
           )}
         </div>
+        <p
+          className={svgCopySizeError ? 'field-error' : 'sr-only'}
+          role="status"
+        >
+          {svgCopySizeError && <WarningIcon />}
+          <span>{svgCopySizeError}</span>
+        </p>
         <LogoAdvice />
         {!canCopy && (
           <p className="status-line">
@@ -305,8 +330,9 @@ export function PreviewCard() {
       </div>
       <div className="preview-sidebar">
         <ScanStatus
-          svg={pending ? '' : rendered.svg}
+          svg={rendered.svg}
           expected={expected}
+          pending={pending}
           pngSize={
             exportOptions.format === 'png' && validSize
               ? exportOptions.sizePx

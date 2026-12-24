@@ -1,13 +1,17 @@
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { RadioGroup } from '../components/Controls';
-import { QrBrandMark } from '../components/Icons';
+import { QrBrandMark, WarningIcon } from '../components/Icons';
 import {
   ContentHero,
   ContentSecondaryFields,
   useContentValidation,
 } from './ContentPanel';
 import { DesignAccordion } from './DesignPanels';
-import { ExportOptions, formatExportSummary } from './ExportOptions';
+import {
+  ExportOptions,
+  formatExportSummary,
+  pngSizeError,
+} from './ExportOptions';
 import { LogoAdvice } from './LogoAdvice';
 import { PreviewCard, PreviewSurface, useQrPreview } from './PreviewCard';
 import { ScanBadge, ScanReasons } from './ScanStatus';
@@ -75,6 +79,14 @@ function MobileSingleWorkspace({
   const exportOpen = showExport || invalidPngSize;
   const exportDrawerId = useId();
   const exportSummary = formatExportSummary(exportOptions);
+  const svgCopySizeError =
+    rendered.svg && canCopy && exportOptions.format === 'svg' && !validSize
+      ? `Copy image uses the PNG size. ${pngSizeError}`
+      : '';
+  const emptyDownloadSizeError =
+    !rendered.svg && invalidPngSize
+      ? `PNG size is invalid. ${pngSizeError}`
+      : '';
 
   return (
     <div className="single-mobile">
@@ -98,8 +110,9 @@ function MobileSingleWorkspace({
           />
           <div className="mobile-preview-meta">
             <ScanBadge
-              svg={pending ? '' : rendered.svg}
+              svg={rendered.svg}
               expected={expected}
+              pending={pending}
               pngSize={
                 exportOptions.format === 'png' && validSize
                   ? exportOptions.sizePx
@@ -138,8 +151,9 @@ function MobileSingleWorkspace({
         </div>
         {rendered.svg && (
           <ScanReasons
-            svg={pending ? '' : rendered.svg}
+            svg={rendered.svg}
             expected={expected}
+            pending={pending}
             pngSize={
               exportOptions.format === 'png' && validSize
                 ? exportOptions.sizePx
@@ -147,8 +161,19 @@ function MobileSingleWorkspace({
             }
           />
         )}
-        {rendered.svg && exportOpen && (
-          <div id={exportDrawerId} className="mobile-export-drawer">
+        <p
+          className={svgCopySizeError ? 'field-error' : 'sr-only'}
+          role="status"
+        >
+          {svgCopySizeError && <WarningIcon />}
+          <span>{svgCopySizeError}</span>
+        </p>
+        {rendered.svg && (
+          <div
+            id={exportDrawerId}
+            className="mobile-export-drawer"
+            hidden={!exportOpen}
+          >
             <ExportOptions onEdit={() => setShowExport(true)} />
           </div>
         )}
@@ -166,6 +191,13 @@ function MobileSingleWorkspace({
         >
           Download {exportOptions.format.toUpperCase()}
         </button>
+        <p
+          className={emptyDownloadSizeError ? 'field-error' : 'sr-only'}
+          role="status"
+        >
+          {emptyDownloadSizeError && <WarningIcon />}
+          <span>{emptyDownloadSizeError}</span>
+        </p>
         {!canCopy && (
           <p className="status-line">
             Image copying is unavailable in this browser. Download the image

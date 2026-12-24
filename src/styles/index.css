@@ -1260,6 +1260,10 @@ a {
   min-height: 20px;
 }
 
+.logo-row-status {
+  margin: 0 0 12px;
+}
+
 .status-line--error {
   display: inline-flex;
   align-items: center;
@@ -1491,6 +1495,10 @@ a {
 /* The scan reason stands below the square preview at full width. */
 .mobile-preview-grid + .scan-status {
   margin-top: 16px;
+}
+
+.mobile-preview-sticky > .field-error {
+  margin-top: 12px;
 }
 
 .mobile-preview-meta .btn-secondary {

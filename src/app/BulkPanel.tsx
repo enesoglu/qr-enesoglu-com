@@ -20,6 +20,8 @@ import { errorMessage, useAppStore } from './store';
 
 const MAX_PREVIEW_TILES = 8;
 
+const nextTick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 export function BulkPanel() {
   const {
     bulkInput,
@@ -95,11 +97,12 @@ export function BulkPanel() {
   async function upload(file?: File) {
     if (!file || controller.current) return;
     const token = ++uploadRequest.current;
+    setMessage('Reading file…');
     try {
       const extension = /\.(csv|tsv|txt)$/i.exec(file.name)?.[1].toLowerCase();
       if (!extension) throw new Error('Choose a CSV, TSV or TXT file.');
       if (file.size > MAX_INPUT_BYTES) throw new Error(inputSizeMessage);
-      const text = await file.text();
+      const [text] = await Promise.all([file.text(), nextTick()]);
       if (token === uploadRequest.current && !controller.current) {
         if (!fitsBatchInput(text)) throw new Error(inputSizeMessage);
         // Other encodings decode to U+FFFD and would end up inside the codes.
@@ -117,6 +120,7 @@ export function BulkPanel() {
         setMessage('File loaded.');
       }
     } catch (error) {
+      await nextTick();
       if (token === uploadRequest.current) setMessage(errorMessage(error));
     }
   }
@@ -135,7 +139,7 @@ export function BulkPanel() {
     setProgress({ done: 0, total: parsed.rows.length });
     lastAnnouncedAt.current = Date.now();
     setAnnouncedProgress(`Generating codes: 0 of ${parsed.rows.length}`);
-    setMessage('Generating codes…');
+    setMessage('');
     const rasterizer = createBatchRasterizer(aborter.signal);
     try {
       const blob = await createBatchZip(parsed.rows, {
@@ -450,16 +454,15 @@ export function BulkPanel() {
             </button>
           </div>
 
-          {exportOpen && (
-            <fieldset
-              id={exportDrawerId}
-              className="bulk-export-drawer"
-              disabled={!!progress}
-            >
-              <legend className="sr-only">Export options</legend>
-              <ExportOptions onEdit={() => setShowExport(true)} />
-            </fieldset>
-          )}
+          <fieldset
+            id={exportDrawerId}
+            className="bulk-export-drawer"
+            disabled={!!progress}
+            hidden={!exportOpen}
+          >
+            <legend className="sr-only">Export options</legend>
+            <ExportOptions onEdit={() => setShowExport(true)} />
+          </fieldset>
 
           <p className={message ? 'status-line' : 'sr-only'} role="status">
             {message}

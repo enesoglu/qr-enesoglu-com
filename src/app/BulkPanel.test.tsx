@@ -191,11 +191,13 @@ it('labels the bulk export toggle with aria-controls and keeps it open while cus
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   const drawerId = toggle.getAttribute('aria-controls');
   expect(drawerId).toBeTruthy();
-  expect(document.getElementById(drawerId!)).toBeNull();
+  const drawer = document.getElementById(drawerId!);
+  expect(drawer).toBeTruthy();
+  expect(drawer?.hidden).toBe(true);
 
   fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  expect(document.getElementById(drawerId!)).toBeTruthy();
+  expect(drawer?.hidden).toBe(false);
 
   fireEvent.change(screen.getByRole('combobox', { name: 'Size' }), {
     target: { value: 'custom' },
@@ -216,6 +218,7 @@ it('labels the bulk export toggle with aria-controls and keeps it open while cus
   });
   fireEvent.click(invalidToggle);
   expect(invalidToggle.getAttribute('aria-expanded')).toBe('true');
+  expect(drawer?.hidden).toBe(false);
   expect(
     screen.getByText('Choose a whole number from 64 to 8192.'),
   ).toBeTruthy();
@@ -226,7 +229,11 @@ it('labels the bulk export toggle with aria-controls and keeps it open while cus
   const reopenedToggle = screen.getByRole('button', {
     name: 'Export options, PNG, 17 px',
   });
+  const reopenedDrawer = document.getElementById(
+    reopenedToggle.getAttribute('aria-controls')!,
+  );
   expect(reopenedToggle.getAttribute('aria-expanded')).toBe('true');
+  expect(reopenedDrawer?.hidden).toBe(false);
   expect(
     screen.getByText('Choose a whole number from 64 to 8192.'),
   ).toBeTruthy();
@@ -244,9 +251,10 @@ it('labels the bulk export toggle with aria-controls and keeps it open while cus
   expect(validToggle.getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(validToggle);
   expect(validToggle.getAttribute('aria-expanded')).toBe('false');
+  expect(reopenedDrawer?.hidden).toBe(true);
 });
 
-it('keeps bulk status live regions mounted before the first message and during generation', async () => {
+it('keeps bulk status live regions mounted and sends ZIP start through progress alone', async () => {
   vi.mocked(createBatchZip).mockImplementation(
     (_rows, options) =>
       new Promise((_resolve, reject) => {
@@ -265,6 +273,10 @@ it('keeps bulk status live regions mounted before the first message and during g
   );
   const summaryNode = screen.getByText('2 codes, 0 errors');
   expect(initialStatuses).toContain(summaryNode);
+  const progressNode = view.container.querySelector(
+    '[data-bulk-progress="true"]',
+  )!;
+  expect(progressNode.textContent).toBe('');
 
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: 'x'.repeat(10 * 1024 * 1024 + 1) },
@@ -275,10 +287,32 @@ it('keeps bulk status live regions mounted before the first message and during g
 
   fireEvent.click(screen.getByRole('button', { name: 'Generate ZIP' }));
   expect(view.container.contains(summaryNode)).toBe(true);
-  expect(messageNode.textContent).toBe('Generating codes…');
+  expect(progressNode.textContent).toBe('Generating codes: 0 of 2');
+  expect(messageNode.textContent).toBe('');
+  expect(screen.queryByText('Generating codes…')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   await screen.findByText('Generation cancelled.');
   expect(messageNode.textContent).toBe('Generation cancelled.');
+  expect(progressNode.textContent).toBe('');
   expect(view.container.contains(summaryNode)).toBe(true);
+});
+
+it('produces a fresh live-region update on consecutive bulk file uploads', async () => {
+  render(<BulkPanel />);
+  const input = screen.getByLabelText('Upload CSV, TSV or TXT');
+
+  fireEvent.change(input, {
+    target: { files: [new File(['first'], 'first.txt')] },
+  });
+  const status = screen.getByText('Reading file…');
+  expect(status.getAttribute('role')).toBe('status');
+  await waitFor(() => expect(status.textContent).toBe('File loaded.'));
+
+  fireEvent.change(input, {
+    target: { files: [new File(['second'], 'second.txt')] },
+  });
+  expect(status.textContent).toBe('Reading file…');
+  await waitFor(() => expect(status.textContent).toBe('File loaded.'));
+  expect(useAppStore.getState().bulkInput).toBe('second');
 });

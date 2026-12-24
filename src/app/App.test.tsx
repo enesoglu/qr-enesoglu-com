@@ -355,11 +355,13 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   const drawerId = toggle.getAttribute('aria-controls');
   expect(drawerId).toBeTruthy();
-  expect(document.getElementById(drawerId!)).toBeNull();
+  const drawer = document.getElementById(drawerId!);
+  expect(drawer).toBeTruthy();
+  expect(drawer?.hidden).toBe(true);
 
   fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  expect(document.getElementById(drawerId!)).toBeTruthy();
+  expect(drawer?.hidden).toBe(false);
 
   fireEvent.change(screen.getByRole('combobox', { name: 'Size' }), {
     target: { value: 'custom' },
@@ -381,6 +383,7 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
   });
   fireEvent.click(invalidToggle);
   expect(invalidToggle.getAttribute('aria-expanded')).toBe('true');
+  expect(drawer?.hidden).toBe(false);
   expect(
     screen.getByText('Choose a whole number from 64 to 8192.'),
   ).toBeTruthy();
@@ -399,6 +402,60 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
   expect(validToggle.getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(validToggle);
   expect(validToggle.getAttribute('aria-expanded')).toBe('false');
+  expect(drawer?.hidden).toBe(true);
+});
+
+it('shows the PNG size error beside disabled buttons on empty phone Single and when SVG hides PNG size', () => {
+  mockPhoneViewport();
+  class TestClipboardItem {
+    constructor(readonly data: Record<string, Promise<Blob>>) {}
+  }
+  vi.stubGlobal('ClipboardItem', TestClipboardItem);
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, { clipboard: { value: { write: vi.fn() } } }),
+  );
+  useAppStore.setState({
+    exportOptions: { format: 'png', sizePx: 17, customSize: true },
+    payloads: {
+      ...useAppStore.getState().payloads,
+      text: { kind: 'text', text: '' },
+    },
+  });
+  const emptyView = render(<App />);
+  expect(
+    screen
+      .getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
+      .disabled,
+  ).toBe(true);
+  const emptyError = screen.getByText(
+    'PNG size is invalid. Choose a whole number from 64 to 8192.',
+  );
+  expect(emptyError.closest('p')?.className).toContain('field-error');
+  emptyView.unmount();
+
+  useAppStore.setState({
+    exportOptions: { format: 'svg', sizePx: 17, customSize: true },
+    payloads: {
+      ...useAppStore.getState().payloads,
+      text: { kind: 'text', text: 'https://example.com' },
+    },
+  });
+  render(<App />);
+  expect(
+    screen
+      .getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
+      .disabled,
+  ).toBe(false);
+  expect(
+    screen
+      .getByRole<HTMLButtonElement>('button', { name: 'Copy image' })
+      .disabled,
+  ).toBe(true);
+  const copyError = screen.getByText(
+    'Copy image uses the PNG size. Choose a whole number from 64 to 8192.',
+  );
+  expect(copyError.closest('p')?.className).toContain('field-error');
 });
 
 it('exposes h2 headings for Content, Preview and every design row button on desktop and phone', () => {
@@ -422,42 +479,71 @@ it('exposes h2 headings for Content, Preview and every design row button on desk
   }
 });
 
-it('keeps the logo status live region mounted across upload, raised level and removal', async () => {
-  class LoadedImage {
+it('keeps the logo status live region mounted above the collapsible panel across upload, collapse, errors and removal', async () => {
+  const imageLoad: { finish: (() => void) | null } = { finish: null };
+  class ControlledImage {
     naturalWidth = 200;
     naturalHeight = 100;
     onload: (() => void) | null = null;
     set src(_value: string) {
-      queueMicrotask(() => this.onload?.());
+      imageLoad.finish = () => this.onload?.();
     }
   }
-  vi.stubGlobal('Image', LoadedImage);
+  vi.stubGlobal('Image', ControlledImage);
   render(<App />);
   const logoTrigger = screen.getByRole('button', { name: /Logo/ });
-  fireEvent.click(logoTrigger);
-  const logoPanel = document.getElementById(
-    logoTrigger.getAttribute('aria-controls')!,
-  )!;
-  const initialStatuses = logoPanel.querySelectorAll('[role="status"]');
+  const logoRow = logoTrigger.closest('section')!;
+  const initialStatuses = logoRow.querySelectorAll('[role="status"]');
   expect(initialStatuses).toHaveLength(1);
   const statusNode = initialStatuses[0];
   expect(statusNode.textContent).toBe('');
 
+  fireEvent.click(logoTrigger);
   fireEvent.change(screen.getByLabelText('Upload logo'), {
     target: { files: [new File(['image'], 'logo.png', { type: 'image/png' })] },
   });
+  expect(statusNode.textContent).toBe('Reading image…');
+
+  // Collapsing Logo while the read is pending keeps the live region mounted
+  // and announces completion once the image installs.
+  fireEvent.click(logoTrigger);
+  expect(logoTrigger.getAttribute('aria-expanded')).toBe('false');
+  expect(logoRow.querySelector('[role="status"]')).toBe(statusNode);
+
+  await waitFor(() => expect(imageLoad.finish).toBeTruthy());
+  imageLoad.finish?.();
+
   await waitFor(() =>
     expect(statusNode.textContent).toBe(
       'Error correction raised to H for the logo.',
     ),
   );
-  expect(logoPanel.querySelectorAll('[role="status"]')).toHaveLength(1);
-  expect(logoPanel.querySelector('[role="status"]')).toBe(statusNode);
+  expect(useAppStore.getState().design.logo).toBeTruthy();
+  expect(logoRow.querySelectorAll('[role="status"]')).toHaveLength(1);
+  expect(logoRow.querySelector('[role="status"]')).toBe(statusNode);
   expect(
     screen.getAllByText('Error correction raised to H for the logo.'),
   ).toHaveLength(1);
 
+  // Reopen Logo and attempt a failing replacement upload: the upload error is
+  // announced once while the raised-H explanation stays visible as plain text.
+  fireEvent.click(logoTrigger);
+  fireEvent.change(screen.getByLabelText('Choose another image'), {
+    target: { files: [new File(['bad'], 'bad.txt', { type: 'text/plain' })] },
+  });
+  await waitFor(() =>
+    expect(statusNode.textContent).toBe(
+      'Choose a PNG, JPEG, WebP or SVG image.',
+    ),
+  );
+  expect(logoRow.querySelectorAll('[role="status"]')).toHaveLength(1);
+  const raisedNote = screen.getByText(
+    'Error correction raised to H for the logo.',
+  );
+  expect(raisedNote.getAttribute('role')).toBeNull();
+  expect(raisedNote.className).toBe('status-line');
+
   fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
   expect(statusNode.textContent).toBe('Logo removed.');
-  expect(logoPanel.querySelector('[role="status"]')).toBe(statusNode);
+  expect(logoRow.querySelector('[role="status"]')).toBe(statusNode);
 });

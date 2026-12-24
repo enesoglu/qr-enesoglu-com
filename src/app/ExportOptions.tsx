@@ -6,6 +6,8 @@ import { useAppStore } from './store';
 
 const pngPresets = [512, 1024, 2048, 4096];
 
+export const pngSizeError = 'Choose a whole number from 64 to 8192.';
+
 export function validPngSize(size: number) {
   return Number.isInteger(size) && size >= 64 && size <= 8192;
 }
@@ -91,9 +93,7 @@ export function ExportOptions({ onEdit }: { onEdit?: () => void }) {
             role="status"
           >
             {!validSize && <WarningIcon />}
-            <span>
-              {!validSize ? 'Choose a whole number from 64 to 8192.' : ''}
-            </span>
+            <span>{!validSize ? pngSizeError : ''}</span>
           </p>
         </>
       )}

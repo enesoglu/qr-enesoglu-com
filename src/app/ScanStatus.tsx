@@ -47,6 +47,7 @@ export function useScanCheck(
   svg: string,
   expected: string,
   pngSize?: number,
+  pending = false,
 ): {
   state: 'idle' | 'checking' | 'ok' | 'warn';
   result: ScanResult | null;
@@ -57,7 +58,7 @@ export function useScanCheck(
   const size = checksPngSize ? pngSize : previewScanSize;
   const [checked, setChecked] = useState<Checked | null>(null);
   useEffect(() => {
-    if (!svg) return;
+    if (!svg || pending) return;
     let current = true;
     const timer = setTimeout(() => {
       void checkScan(svg, expected, size).then((result) => {
@@ -68,9 +69,10 @@ export function useScanCheck(
       current = false;
       clearTimeout(timer);
     };
-  }, [svg, expected, size]);
+  }, [svg, expected, size, pending]);
 
   const result =
+    !pending &&
     checked?.svg === svg &&
     checked.expected === expected &&
     checked.size === size
@@ -187,16 +189,19 @@ export function ScanStatus({
   expected,
   pngSize,
   idleMessage,
+  pending = false,
 }: {
   svg: string;
   expected: string;
   pngSize?: number;
   idleMessage?: string;
+  pending?: boolean;
 }) {
   const { state, result, checksPngSize, size } = useScanCheck(
     svg,
     expected,
     pngSize,
+    pending,
   );
 
   return (
@@ -226,13 +231,20 @@ export function ScanBadge({
   expected,
   pngSize,
   idleMessage,
+  pending = false,
 }: {
   svg: string;
   expected: string;
   pngSize?: number;
   idleMessage?: string;
+  pending?: boolean;
 }) {
-  const { state, checksPngSize, size } = useScanCheck(svg, expected, pngSize);
+  const { state, checksPngSize, size } = useScanCheck(
+    svg,
+    expected,
+    pngSize,
+    pending,
+  );
   return (
     <div
       className={`scan-status${state === 'idle' && !idleMessage ? ' sr-only' : ''}`}
@@ -253,15 +265,18 @@ export function ScanReasons({
   svg,
   expected,
   pngSize,
+  pending = false,
 }: {
   svg: string;
   expected: string;
   pngSize?: number;
+  pending?: boolean;
 }) {
   const { state, result, checksPngSize, size } = useScanCheck(
     svg,
     expected,
     pngSize,
+    pending,
   );
   if (state !== 'warn' || (!result?.warnings.length && !checksPngSize))
     return null;

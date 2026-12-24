@@ -116,3 +116,76 @@ it('keeps live regions mounted for content too long and export messages', async 
   expect(initialStatuses).toContain(tooLongStatus);
   expect(screen.getAllByText(tooLongText)).toHaveLength(1);
 });
+
+it('produces a fresh live-region update on consecutive SVG downloads', async () => {
+  Object.defineProperty(URL, 'createObjectURL', {
+    value: vi.fn(() => 'blob:download'),
+    configurable: true,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    value: vi.fn(),
+    configurable: true,
+  });
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => {});
+  useAppStore.setState({ exportOptions: { format: 'svg', sizePx: 1024 } });
+
+  render(<PreviewCard />);
+  const button = screen.getByRole('button', { name: 'Download SVG' });
+
+  fireEvent.click(button);
+  const status = screen.getByText('Preparing download…');
+  expect(status.getAttribute('role')).toBe('status');
+  await waitFor(() => expect(status.textContent).toBe('Download ready.'));
+
+  fireEvent.click(button);
+  expect(status.textContent).toBe('Preparing download…');
+  await waitFor(() => expect(status.textContent).toBe('Download ready.'));
+  expect(click).toHaveBeenCalledTimes(2);
+});
+
+it('shows the PNG size error beside Copy image on desktop when SVG is selected with an invalid PNG size', () => {
+  class TestClipboardItem {
+    constructor(readonly data: Record<string, Promise<Blob>>) {}
+  }
+  vi.stubGlobal('ClipboardItem', TestClipboardItem);
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, { clipboard: { value: { write: vi.fn() } } }),
+  );
+  useAppStore.setState({
+    exportOptions: { format: 'svg', sizePx: 17, customSize: true },
+  });
+
+  render(<PreviewCard />);
+  expect(
+    screen
+      .getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
+      .disabled,
+  ).toBe(false);
+  expect(
+    screen
+      .getByRole<HTMLButtonElement>('button', { name: 'Copy image' })
+      .disabled,
+  ).toBe(true);
+  const errorText = screen.getByText(
+    'Copy image uses the PNG size. Choose a whole number from 64 to 8192.',
+  );
+  expect(errorText.closest('p')?.className).toContain('field-error');
+});
+
+it('keeps Checking in the live region instead of Enter valid content while editing colours', () => {
+  render(<PreviewCard />);
+  act(() => {
+    const current = useAppStore.getState().design;
+    useAppStore.getState().setDesign({
+      ...current,
+      body: { ...current.body, fill: { type: 'solid', color: '#153b65' } },
+    });
+  });
+  expect(
+    screen.queryByText('Enter valid content to check scanning.'),
+  ).toBeNull();
+  expect(screen.getByText('Checking…')).toBeTruthy();
+});

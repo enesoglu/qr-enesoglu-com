@@ -170,3 +170,33 @@ it('names the tested PNG size visibly in the warning when 400 px or less is test
     ).toContain('64 px'),
   );
 });
+
+it('shows Checking instead of Enter valid content while a valid code preview is pending', async () => {
+  vi.mocked(checkScannability).mockResolvedValue({
+    decodable: true,
+    matches: true,
+    contrastRatio: 21,
+    warnings: [],
+  });
+  const desktop = render(<ScanStatus svg="valid" expected="hello" />);
+  await screen.findByText('Scannable');
+
+  desktop.rerender(<ScanStatus svg="valid" expected="hello" pending />);
+  expect(screen.getByRole('status').textContent).toBe(
+    'Preview scan · Checking…',
+  );
+  expect(
+    screen.queryByText('Enter valid content to check scanning.'),
+  ).toBeNull();
+  desktop.rerender(<ScanStatus svg="updated" expected="hello" />);
+  await screen.findByText('Scannable');
+  desktop.unmount();
+
+  render(<ScanBadge svg="valid-phone" expected="hello" pending />);
+  expect(screen.getByRole('status').textContent).toBe(
+    'Preview scan · Checking…',
+  );
+  expect(
+    screen.queryByText('Enter valid content to check scanning.'),
+  ).toBeNull();
+});
