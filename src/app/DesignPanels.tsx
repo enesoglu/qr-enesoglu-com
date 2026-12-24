@@ -13,22 +13,11 @@ import {
   PlusIcon,
   WarningIcon,
 } from '../components/Icons';
-import { renderShapePreview } from '../core/render';
 import type { Fill, LogoOptions, QrDesign } from '../core/types';
 import type { LevelState } from '../core/export/logo-levels';
+import { BodySample, DotSample, FrameSample } from './ShapeSamples';
 import { useLogoLevels } from './logo-levels';
 import { errorMessage, useAppStore } from './store';
-
-const bodyThumbnail = (shape: QrDesign['body']['shape'], idPrefix: string) =>
-  renderShapePreview('body', shape, { idPrefix });
-const frameThumbnail = (
-  shape: QrDesign['cornerFrame']['shape'],
-  idPrefix: string,
-) => renderShapePreview('cornerFrame', shape, { idPrefix });
-const dotThumbnail = (
-  shape: QrDesign['cornerDot']['shape'],
-  idPrefix: string,
-) => renderShapePreview('cornerDot', shape, { idPrefix });
 
 const bodyShapes = ['square', 'rounded', 'dot', 'diamond', 'fluid'] as const;
 const frameShapes = ['square', 'rounded', 'circle'] as const;
@@ -232,34 +221,36 @@ export function ShapesPanel() {
     <div>
       <ShapePicker
         label="Body"
-        thumbnail={bodyThumbnail}
+        sample={(shape) => <BodySample shape={shape} />}
         value={design.body.shape}
         options={bodyShapes}
         onChange={(shape) =>
           setDesign({ ...design, body: { ...design.body, shape } })
         }
       />
-      <ShapePicker
-        label="Corner frame"
-        thumbnail={frameThumbnail}
-        value={design.cornerFrame.shape}
-        options={frameShapes}
-        onChange={(shape) =>
-          setDesign({
-            ...design,
-            cornerFrame: { ...design.cornerFrame, shape },
-          })
-        }
-      />
-      <ShapePicker
-        label="Corner dot"
-        thumbnail={dotThumbnail}
-        value={design.cornerDot.shape}
-        options={dotShapes}
-        onChange={(shape) =>
-          setDesign({ ...design, cornerDot: { ...design.cornerDot, shape } })
-        }
-      />
+      <div className="shape-corners">
+        <ShapePicker
+          label="Corner frame"
+          sample={(shape) => <FrameSample shape={shape} />}
+          value={design.cornerFrame.shape}
+          options={frameShapes}
+          onChange={(shape) =>
+            setDesign({
+              ...design,
+              cornerFrame: { ...design.cornerFrame, shape },
+            })
+          }
+        />
+        <ShapePicker
+          label="Corner dot"
+          sample={(shape) => <DotSample shape={shape} />}
+          value={design.cornerDot.shape}
+          options={dotShapes}
+          onChange={(shape) =>
+            setDesign({ ...design, cornerDot: { ...design.cornerDot, shape } })
+          }
+        />
+      </div>
       <div className="brand-field">
         <Checkbox
           label="Corner colour follows body"

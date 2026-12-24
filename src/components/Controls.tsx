@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useState, useRef, type DragEvent, type ReactNode } from 'react';
 import { CheckIcon, WarningIcon } from './Icons';
 
 function sentenceCase(text: string): string {
@@ -208,28 +208,20 @@ export function ShapePicker<T extends string>({
   value,
   options,
   onChange,
-  thumbnail,
+  sample,
 }: {
   label: string;
   value: T;
   options: readonly T[];
   onChange: (shape: T) => void;
-  thumbnail: (shape: T, idPrefix: string) => string;
+  sample: (shape: T) => ReactNode;
 }) {
   const name = useId();
-  const thumbnails = useMemo(
-    () =>
-      options.map(
-        (shape) =>
-          `data:image/svg+xml;charset=utf-8,${encodeURIComponent(thumbnail(shape, `shape-${name.replace(/[^a-zA-Z0-9_-]/g, '')}-${shape}`))}`,
-      ),
-    [name, options, thumbnail],
-  );
   return (
     <fieldset className="shape-picker">
       <legend>{label}</legend>
       <div className="shape-picker-grid" data-count={options.length}>
-        {options.map((shape, index) => {
+        {options.map((shape) => {
           const selected = value === shape;
           return (
             <label
@@ -240,17 +232,13 @@ export function ShapePicker<T extends string>({
                 type="radio"
                 className="control-input"
                 name={name}
+                value={shape}
                 checked={selected}
                 onChange={() => onChange(shape)}
               />
-              <img
-                className="shape-option-img"
-                alt=""
-                aria-hidden="true"
-                width="28"
-                height="28"
-                src={thumbnails[index]}
-              />
+              <span className="shape-tile" aria-hidden="true">
+                {sample(shape)}
+              </span>
               <span>{sentenceCase(shape)}</span>
             </label>
           );
@@ -260,6 +248,49 @@ export function ShapePicker<T extends string>({
   );
 }
 
+/** Drag-and-drop state shared by the drop zone and the added-logo block. */
+export function useFileDrop(
+  disabled: boolean,
+  onFile: (file?: File) => void,
+): {
+  dragOver: boolean;
+  handlers: {
+    onDragEnter: (event: DragEvent<HTMLElement>) => void;
+    onDragOver: (event: DragEvent<HTMLElement>) => void;
+    onDragLeave: (event: DragEvent<HTMLElement>) => void;
+    onDrop: (event: DragEvent<HTMLElement>) => void;
+  };
+} {
+  const [dragOver, setDragOver] = useState(false);
+  const dragDepth = useRef(0);
+  return {
+    dragOver,
+    handlers: {
+      onDragEnter: (event) => {
+        event.preventDefault();
+        if (disabled) return;
+        dragDepth.current++;
+        setDragOver(true);
+      },
+      onDragOver: (event) => {
+        event.preventDefault();
+        if (!disabled && !dragOver) setDragOver(true);
+      },
+      onDragLeave: (event) => {
+        event.preventDefault();
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragOver(false);
+      },
+      onDrop: (event) => {
+        event.preventDefault();
+        dragDepth.current = 0;
+        setDragOver(false);
+        if (!disabled) onFile(event.dataTransfer.files[0]);
+      },
+    },
+  };
+}
+
 export function FileDropZone({
   label,
   buttonLabel,
@@ -267,6 +298,7 @@ export function FileDropZone({
   accept,
   disabled = false,
   compact = false,
+  icon,
   onFile,
 }: {
   label: string;
@@ -275,37 +307,17 @@ export function FileDropZone({
   accept: string;
   disabled?: boolean;
   compact?: boolean;
+  icon?: ReactNode;
   onFile: (file?: File) => void;
 }) {
-  const [dragOver, setDragOver] = useState(false);
-  const dragDepth = useRef(0);
+  const { dragOver, handlers } = useFileDrop(disabled, onFile);
 
   return (
     <label
-      className={`file-drop${compact ? ' file-drop--compact' : ''}`}
+      className={`file-drop${compact ? ' file-drop--compact' : ' file-drop--tall'}`}
       data-drag-over={dragOver ? 'true' : 'false'}
       data-disabled={disabled ? 'true' : 'false'}
-      onDragEnter={(event) => {
-        event.preventDefault();
-        if (disabled) return;
-        dragDepth.current++;
-        setDragOver(true);
-      }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        if (!disabled && !dragOver) setDragOver(true);
-      }}
-      onDragLeave={(event) => {
-        event.preventDefault();
-        dragDepth.current = Math.max(0, dragDepth.current - 1);
-        if (dragDepth.current === 0) setDragOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        dragDepth.current = 0;
-        setDragOver(false);
-        if (!disabled) onFile(event.dataTransfer.files[0]);
-      }}
+      {...handlers}
     >
       <input
         className="sr-only"
@@ -318,14 +330,23 @@ export function FileDropZone({
           event.target.value = '';
         }}
       />
-      <span className="file-drop-title">
-        {dragOver ? 'Drop file here' : buttonLabel}
-      </span>
-      {hint && !compact && (
-        <span className="file-drop-hint">
-          {dragOver ? 'Release to use this file' : hint}
+      <span className="file-drop-main">
+        <span className="file-drop-text">
+          <span className="file-drop-title">
+            {dragOver ? 'Drop file here' : buttonLabel}
+          </span>
+          {hint && !compact && (
+            <span className="file-drop-hint">
+              {dragOver ? 'Release to use this file' : hint}
+            </span>
+          )}
         </span>
-      )}
+        {icon && (
+          <span className="file-drop-icon" aria-hidden="true">
+            {icon}
+          </span>
+        )}
+      </span>
     </label>
   );
 }
