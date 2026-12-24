@@ -380,7 +380,12 @@ test('the phone scan state stands beside the preview and is announced once', asy
     );
     expect(ok.summary!.y).toBeGreaterThan(ok.badge!.y + ok.badge!.height - 1);
     await expect(
-      page.locator('.mobile-preview-sticky [role="status"]'),
+      page.locator('.mobile-preview-sticky .scan-status [role="status"]'),
+    ).toHaveCount(1);
+    await expect(
+      page
+        .locator('.mobile-preview-sticky [role="status"]')
+        .filter({ hasText: /\S/ }),
     ).toHaveCount(1);
 
     // A warning keeps its short heading beside the preview and moves only
@@ -400,7 +405,12 @@ test('the phone scan state stands beside the preview and is announced once', asy
       1,
     );
     await expect(
-      page.locator('.mobile-preview-sticky [role="status"]'),
+      page.locator('.mobile-preview-sticky .scan-status [role="status"]'),
+    ).toHaveCount(1);
+    await expect(
+      page
+        .locator('.mobile-preview-sticky [role="status"]')
+        .filter({ hasText: /\S/ }),
     ).toHaveCount(1);
   }
 });
