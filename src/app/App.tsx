@@ -133,7 +133,9 @@ function MobileSingleWorkspace({
           </div>
         )}
       </aside>
-      {rendered.svg && <DesignAccordion isDesktop={false} />}
+      {(rendered.svg || rendered.tooLong) && (
+        <DesignAccordion isDesktop={false} />
+      )}
       <div className="mobile-download-wrap">
         <LogoAdvice />
         <button

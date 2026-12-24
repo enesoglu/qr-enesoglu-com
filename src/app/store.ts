@@ -182,13 +182,20 @@ export function previewSvg(
   state: Pick<AppState, 'payloads' | 'activeKind' | 'design'>,
 ) {
   const encoded = encodedData(state);
-  if (!encoded.data) return { svg: '', error: encoded.error };
+  if (!encoded.data) return { svg: '', error: encoded.error, tooLong: false };
   try {
     return {
       svg: renderSvg(encoded.data, state.design, { sizePx: 320 }),
       error: '',
+      tooLong: false,
     };
   } catch (error) {
-    return { svg: '', error: errorMessage(error) };
+    return {
+      svg: '',
+      error: errorMessage(error),
+      // The message tells the user to lower the level, so the design rows
+      // must stay reachable while it shows.
+      tooLong: error instanceof QrDataTooLongError,
+    };
   }
 }

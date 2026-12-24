@@ -173,6 +173,42 @@ test('hides phone design rows for incomplete Wi-Fi and restores them when valid'
   ).toBeEnabled();
 });
 
+test('keeps the phone design rows reachable when the content is too long', async ({
+  page,
+}) => {
+  // Desktop: the same content keeps the rows reachable.
+  await page.goto('/');
+  await page.getByLabel('Text or URL').fill('x'.repeat(2400));
+  await expect(
+    page.getByText(
+      'Content is too long. Shorten it or choose a lower error correction level.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Advanced/ })).toBeVisible();
+
+  // Phone: the message says to lower the level, so the rows must stay.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phoneAdvanced = page.getByRole('button', { name: /Advanced/ });
+  await expect(phoneAdvanced).toBeVisible();
+  await phoneAdvanced.click();
+  await page.getByLabel('Error correction').selectOption('L');
+  await expect(
+    page.getByRole('img', { name: 'QR code preview for Text' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'Content is too long. Shorten it or choose a lower error correction level.',
+    ),
+  ).toHaveCount(0);
+
+  // Phone: empty content keeps the present look without the rows.
+  await page.getByLabel('Text or URL').fill('');
+  await expect(
+    page.getByText('Enter text or a URL to see the code.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Advanced/ })).toHaveCount(0);
+});
+
 test('keeps the phone preview square with the scan reason below it at full width', async ({
   page,
 }) => {
