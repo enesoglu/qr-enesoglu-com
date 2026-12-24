@@ -82,7 +82,16 @@ export function useScanCheck(
   const isOk = Boolean(
     result && result.matches && result.decodable && !result.warnings.length,
   );
-  const state = !svg ? 'idle' : !result ? 'checking' : isOk ? 'ok' : 'warn';
+  const state =
+    pending && expected
+      ? 'checking'
+      : !svg
+        ? 'idle'
+        : !result
+          ? 'checking'
+          : isOk
+            ? 'ok'
+            : 'warn';
   return { state, result, checksPngSize, size };
 }
 

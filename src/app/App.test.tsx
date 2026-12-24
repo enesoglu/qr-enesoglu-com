@@ -359,8 +359,13 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
   expect(drawer).toBeTruthy();
   expect(drawer?.hidden).toBe(true);
   expect(
-    document.querySelectorAll('.mobile-preview-sticky [role="status"]'),
+    document.querySelectorAll(
+      '.mobile-preview-sticky .scan-status [role="status"]',
+    ),
   ).toHaveLength(1);
+  const sizeStatus = drawer?.querySelector('[role="status"]');
+  expect(sizeStatus).toBeTruthy();
+  expect(sizeStatus?.textContent).toBe('');
 
   fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -377,9 +382,10 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
       .getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
       .disabled,
   ).toBe(true);
-  expect(
-    screen.getByText('Choose a whole number from 64 to 8192.'),
-  ).toBeTruthy();
+  expect(drawer?.querySelector('[role="status"]')).toBe(sizeStatus);
+  expect(sizeStatus?.textContent).toBe(
+    'Choose a whole number from 64 to 8192.',
+  );
 
   const invalidToggle = screen.getByRole('button', {
     name: 'Export options, PNG, 17 px',
@@ -387,9 +393,10 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
   fireEvent.click(invalidToggle);
   expect(invalidToggle.getAttribute('aria-expanded')).toBe('true');
   expect(drawer?.hidden).toBe(false);
-  expect(
-    screen.getByText('Choose a whole number from 64 to 8192.'),
-  ).toBeTruthy();
+  expect(drawer?.querySelector('[role="status"]')).toBe(sizeStatus);
+  expect(sizeStatus?.textContent).toBe(
+    'Choose a whole number from 64 to 8192.',
+  );
 
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Size in pixels' }), {
     target: { value: '1024' },
@@ -438,13 +445,17 @@ it('shows the PNG size error beside disabled buttons on empty phone Single and w
   emptyView.unmount();
 
   useAppStore.setState({
-    exportOptions: { format: 'svg', sizePx: 17, customSize: true },
+    exportOptions: { format: 'png', sizePx: 17, customSize: true },
     payloads: {
       ...useAppStore.getState().payloads,
       text: { kind: 'text', text: 'https://example.com' },
     },
   });
-  render(<App />);
+  const svgView = render(<App />);
+  const initialStatuses = Array.from(
+    svgView.container.querySelectorAll('[role="status"]'),
+  );
+  fireEvent.click(screen.getByRole('radio', { name: 'SVG' }));
   expect(
     screen
       .getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
@@ -459,6 +470,7 @@ it('shows the PNG size error beside disabled buttons on empty phone Single and w
     'Copy image uses the PNG size. Choose a whole number from 64 to 8192.',
   );
   expect(copyError.closest('p')?.className).toContain('field-error');
+  expect(initialStatuses).toContain(copyError.closest('p'));
 });
 
 it('exposes h2 headings for Content, Preview and every design row button on desktop and phone', () => {

@@ -26,6 +26,7 @@ export function ExportOptions({ onEdit }: { onEdit?: () => void }) {
   const customSize =
     exportOptions.customSize || !pngPresets.includes(exportOptions.sizePx);
   const validSize = validPngSize(exportOptions.sizePx);
+  const showSizeError = exportOptions.format === 'png' && !validSize;
   const updateExport = (options: Partial<Preferences['exportOptions']>) => {
     onEdit?.();
     setExport(options);
@@ -87,14 +88,16 @@ export function ExportOptions({ onEdit }: { onEdit?: () => void }) {
               />
             </label>
           )}
-          {!validSize && (
-            <p className="field-error" id={errorId} role="status">
-              <WarningIcon />
-              <span>{pngSizeError}</span>
-            </p>
-          )}
         </>
       )}
+      <p
+        className={showSizeError ? 'field-error' : 'sr-only'}
+        id={errorId}
+        role="status"
+      >
+        {showSizeError && <WarningIcon />}
+        <span>{showSizeError ? pngSizeError : ''}</span>
+      </p>
     </>
   );
 }

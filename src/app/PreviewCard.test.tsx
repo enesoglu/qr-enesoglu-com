@@ -155,10 +155,14 @@ it('shows the PNG size error beside Copy image on desktop when SVG is selected w
     Object.create(navigator, { clipboard: { value: { write: vi.fn() } } }),
   );
   useAppStore.setState({
-    exportOptions: { format: 'svg', sizePx: 17, customSize: true },
+    exportOptions: { format: 'png', sizePx: 17, customSize: true },
   });
 
-  render(<PreviewCard />);
+  const view = render(<PreviewCard />);
+  const initialStatuses = Array.from(
+    view.container.querySelectorAll('[role="status"]'),
+  );
+  fireEvent.click(screen.getByRole('radio', { name: 'SVG' }));
   expect(
     screen
       .getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
@@ -173,6 +177,7 @@ it('shows the PNG size error beside Copy image on desktop when SVG is selected w
     'Copy image uses the PNG size. Choose a whole number from 64 to 8192.',
   );
   expect(errorText.closest('p')?.className).toContain('field-error');
+  expect(initialStatuses).toContain(errorText.closest('p'));
 });
 
 it('keeps Checking in the live region instead of Enter valid content while editing colours', () => {
@@ -188,4 +193,45 @@ it('keeps Checking in the live region instead of Enter valid content while editi
     screen.queryByText('Enter valid content to check scanning.'),
   ).toBeNull();
   expect(screen.getByText('Checking…')).toBeTruthy();
+});
+
+it('shows Checking during debounce when valid content replaces an empty preview', () => {
+  useAppStore.setState({
+    payloads: {
+      ...useAppStore.getState().payloads,
+      text: { kind: 'text', text: '' },
+    },
+  });
+  render(<PreviewCard />);
+  const status = screen.getByText('Enter text or a URL to see the code.');
+  expect(status.getAttribute('role')).toBe('status');
+
+  act(() => {
+    useAppStore.getState().updatePayload('text', 'https://example.com');
+  });
+  expect(status.textContent).toBe('Preview scan · Checking…');
+  expect(
+    screen.queryByText('Enter text or a URL to see the code.'),
+  ).toBeNull();
+  expect(
+    screen.queryByText('Enter valid content to check scanning.'),
+  ).toBeNull();
+});
+
+it('keeps the empty prompt during debounce while incomplete input stays invalid', () => {
+  useAppStore.setState({
+    activeKind: 'wifi',
+    payloads: {
+      ...useAppStore.getState().payloads,
+      wifi: createEmptyPayload('wifi'),
+    },
+  });
+  render(<PreviewCard />);
+  const status = screen.getByText('Add the password to see the code.');
+
+  act(() => {
+    useAppStore.getState().updatePayload('ssid', 'Home');
+  });
+  expect(status.textContent).toBe('Add the password to see the code.');
+  expect(screen.queryByText('Checking…')).toBeNull();
 });

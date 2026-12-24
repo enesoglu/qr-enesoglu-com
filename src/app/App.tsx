@@ -161,12 +161,13 @@ function MobileSingleWorkspace({
             }
           />
         )}
-        {svgCopySizeError && (
-          <p className="field-error" role="status">
-            <WarningIcon />
-            <span>{svgCopySizeError}</span>
-          </p>
-        )}
+        <p
+          className={svgCopySizeError ? 'field-error' : 'sr-only'}
+          role="status"
+        >
+          {svgCopySizeError && <WarningIcon />}
+          <span>{svgCopySizeError}</span>
+        </p>
         {rendered.svg && (
           <div
             id={exportDrawerId}
@@ -190,12 +191,13 @@ function MobileSingleWorkspace({
         >
           Download {exportOptions.format.toUpperCase()}
         </button>
-        {emptyDownloadSizeError && (
-          <p className="field-error" role="status">
-            <WarningIcon />
-            <span>{emptyDownloadSizeError}</span>
-          </p>
-        )}
+        <p
+          className={emptyDownloadSizeError ? 'field-error' : 'sr-only'}
+          role="status"
+        >
+          {emptyDownloadSizeError && <WarningIcon />}
+          <span>{emptyDownloadSizeError}</span>
+        </p>
         {!canCopy && (
           <p className="status-line">
             Image copying is unavailable in this browser. Download the image

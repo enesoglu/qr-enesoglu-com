@@ -200,3 +200,42 @@ it('shows Checking instead of Enter valid content while a valid code preview is 
     screen.queryByText('Enter valid content to check scanning.'),
   ).toBeNull();
 });
+
+it('shows Checking instead of the empty prompt while valid input replaces a missing SVG', () => {
+  const idleMessage = 'Enter text or a URL to see the code.';
+  const desktop = render(
+    <ScanStatus svg="" expected="" idleMessage={idleMessage} />,
+  );
+  const desktopStatus = screen.getByRole('status');
+  expect(desktopStatus.textContent).toBe(idleMessage);
+
+  desktop.rerender(
+    <ScanStatus svg="" expected="hello" pending idleMessage={idleMessage} />,
+  );
+  expect(screen.getByRole('status')).toBe(desktopStatus);
+  expect(desktopStatus.textContent).toBe('Preview scan · Checking…');
+  expect(screen.queryByText(idleMessage)).toBeNull();
+  expect(
+    screen.queryByText('Enter valid content to check scanning.'),
+  ).toBeNull();
+
+  // Still-invalid input keeps the empty prompt instead of flashing Checking.
+  desktop.rerender(
+    <ScanStatus svg="" expected="" pending idleMessage={idleMessage} />,
+  );
+  expect(desktopStatus.textContent).toBe(idleMessage);
+  desktop.unmount();
+
+  const phone = render(
+    <ScanBadge svg="" expected="" idleMessage={idleMessage} />,
+  );
+  const phoneStatus = screen.getByRole('status');
+  expect(phoneStatus.textContent).toBe(idleMessage);
+
+  phone.rerender(
+    <ScanBadge svg="" expected="hello" pending idleMessage={idleMessage} />,
+  );
+  expect(screen.getByRole('status')).toBe(phoneStatus);
+  expect(phoneStatus.textContent).toBe('Preview scan · Checking…');
+  expect(screen.queryByText(idleMessage)).toBeNull();
+});
