@@ -10,7 +10,7 @@ import { DesignAccordion } from './DesignPanels';
 import { ExportOptions, formatExportSummary } from './ExportOptions';
 import { LogoAdvice } from './LogoAdvice';
 import { PreviewCard, PreviewSurface, useQrPreview } from './PreviewCard';
-import { ScanStatus } from './ScanStatus';
+import { ScanBadge, ScanReasons } from './ScanStatus';
 import { kindLabels, useAppStore } from './store';
 import { useTheme } from './theme';
 
@@ -92,6 +92,15 @@ function MobileSingleWorkspace({
           />
           {rendered.svg ? (
             <div className="mobile-preview-meta">
+              <ScanBadge
+                svg={pending ? '' : rendered.svg}
+                expected={expected}
+                pngSize={
+                  exportOptions.format === 'png' && validSize
+                    ? exportOptions.sizePx
+                    : undefined
+                }
+              />
               <button
                 type="button"
                 className="btn-summary-toggle"
@@ -117,7 +126,7 @@ function MobileSingleWorkspace({
           )}
         </div>
         {rendered.svg && (
-          <ScanStatus
+          <ScanReasons
             svg={pending ? '' : rendered.svg}
             expected={expected}
             pngSize={

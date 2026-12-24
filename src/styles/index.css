@@ -1468,9 +1468,14 @@ a {
 .mobile-preview-meta {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   min-width: 0;
+}
+
+/* The scan state leads the column; Copy stays at the bottom. */
+.mobile-preview-meta .btn-secondary {
+  margin-top: auto;
 }
 
 /* The scan reason stands below the square preview at full width. */
