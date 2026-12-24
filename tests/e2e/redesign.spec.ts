@@ -123,7 +123,9 @@ test('keeps the QR code visible on phones while editing its look and prevents ho
   await page.getByRole('button', { name: /Colours/ }).click();
   await page.getByRole('button', { name: /Shapes/ }).click();
   await page.getByRole('button', { name: /Advanced/ }).click();
-  await page.getByRole('button', { name: 'Reset design' }).scrollIntoViewIfNeeded();
+  await page
+    .getByRole('button', { name: 'Reset design' })
+    .scrollIntoViewIfNeeded();
   const preview = page.getByRole('img', { name: 'QR code preview' });
   await expect(preview).toBeVisible();
   const box = await preview.boundingBox();
@@ -138,6 +140,34 @@ test('keeps the QR code visible on phones while editing its look and prevents ho
     );
     expect(overflow).toBe(false);
   }
+});
+
+test('hides phone design rows for incomplete Wi-Fi and restores them when valid', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Wi-Fi', exact: true }).check();
+  await page.getByLabel('Network name', { exact: true }).fill('Home-5G');
+  await expect(
+    page.getByText('Add the password to see the code.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Colours/ })).toHaveCount(0);
+  await expect(page.getByText('Password is required')).toHaveCount(0);
+
+  const password = page.getByLabel('Password', { exact: true });
+  await password.focus();
+  await password.blur();
+  await expect(page.getByText('Password is required')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Download PNG' }),
+  ).toBeDisabled();
+
+  await password.fill('secret-pass');
+  await expect(page.getByRole('button', { name: /Colours/ })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Download PNG' }),
+  ).toBeEnabled();
 });
 
 test('covers closed design rows, icon+text scan status, undoable reset, and custom file drop zones', async ({
@@ -241,18 +271,17 @@ test('exports a bulk ZIP with one bad row listed in errors.txt and supports prog
   await page.getByRole('button', { name: 'Generate ZIP' }).click();
   const download = await zipEvent;
   const files = unzipSync(await readFile((await download.path())!));
-  expect(Object.keys(files).sort()).toEqual([
-    '01.svg',
-    '03.svg',
-    'errors.txt',
-  ]);
+  expect(Object.keys(files).sort()).toEqual(['01.svg', '03.svg', 'errors.txt']);
   expect(new TextDecoder().decode(files['errors.txt'])).toContain('Line 2');
 
   await page.getByRole('radio', { name: 'PNG', exact: true }).check();
   await page
     .getByRole('textbox')
     .fill(
-      Array.from({ length: 400 }, (_, index) => `https://example.org/${index}`).join('\n'),
+      Array.from(
+        { length: 400 },
+        (_, index) => `https://example.org/${index}`,
+      ).join('\n'),
     );
   await expect(page.getByText('400 codes, 0 errors')).toBeVisible();
   await page.getByRole('button', { name: 'Generate ZIP' }).click();

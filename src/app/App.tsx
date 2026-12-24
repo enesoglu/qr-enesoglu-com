@@ -34,7 +34,10 @@ function useIsDesktop(): boolean {
       : true,
   );
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    )
       return;
     const media = window.matchMedia('(min-width: 1024px)');
     const onChange = (event: MediaQueryListEvent) =>
@@ -81,6 +84,8 @@ function MobileSingleWorkspace({
             svg={rendered.svg}
             kindLabel={kindLabels[rendered.activeKind]}
             transparent={design.background.transparent}
+            backgroundColor={design.background.color}
+            margin={design.margin}
             pending={pending}
             emptyIcon={emptyState.icon}
           />
@@ -127,7 +132,7 @@ function MobileSingleWorkspace({
           </div>
         )}
       </aside>
-      <DesignAccordion isDesktop={false} />
+      {rendered.svg && <DesignAccordion isDesktop={false} />}
       <div className="mobile-download-wrap">
         <button
           type="button"
@@ -219,7 +224,7 @@ export function App() {
           </a>
         </div>
       </header>
-      <main>
+      <main className="app-main">
         {mode === 'Single' ? (
           <SingleWorkspace />
         ) : (

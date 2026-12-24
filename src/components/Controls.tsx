@@ -12,6 +12,7 @@ export function RadioGroup<T extends string>({
   onChange,
   variant = 'tabs',
   scrollable = false,
+  compact = false,
   formatLabel,
 }: {
   label: string;
@@ -20,6 +21,7 @@ export function RadioGroup<T extends string>({
   onChange: (value: T) => void;
   variant?: 'tabs' | 'radio';
   scrollable?: boolean;
+  compact?: boolean;
   formatLabel?: (option: T) => string;
 }) {
   const name = useId();
@@ -51,7 +53,9 @@ export function RadioGroup<T extends string>({
   return (
     <fieldset className="dot-tabs-group">
       <legend className="sr-only">{label}</legend>
-      <div className={`dot-tabs${scrollable ? ' dot-tabs--scroll' : ''}`}>
+      <div
+        className={`dot-tabs${compact ? ' dot-tabs--compact' : ''}${scrollable ? ' dot-tabs--scroll' : ''}`}
+      >
         {options.map((option) => {
           const selected = option === value;
           return (
@@ -224,7 +228,7 @@ export function ShapePicker<T extends string>({
   return (
     <fieldset className="shape-picker">
       <legend>{label}</legend>
-      <div className="shape-picker-grid">
+      <div className="shape-picker-grid" data-count={options.length}>
         {options.map((shape, index) => {
           const selected = value === shape;
           return (

@@ -51,10 +51,8 @@ function colorName(hex: string): string {
 
 export function coloursSummary(design: QrDesign, compact = false): string {
   const { fill } = design.body;
-  if (fill.type === 'linear')
-    return compact ? 'Linear' : 'Linear gradient';
-  if (fill.type === 'radial')
-    return compact ? 'Radial' : 'Radial gradient';
+  if (fill.type === 'linear') return compact ? 'Linear' : 'Linear gradient';
+  if (fill.type === 'radial') return compact ? 'Radial' : 'Radial gradient';
   const fg = colorName(fill.color);
   const bg = design.background.transparent
     ? 'transparent'
@@ -174,6 +172,7 @@ export function ColorsPanel() {
       <div className="colours-bottom-row">
         <RadioGroup
           label="Fill type"
+          compact
           value={fill.type}
           options={['solid', 'linear', 'radial'] as const}
           formatLabel={capitalize}
@@ -584,7 +583,9 @@ export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
               onClick={() => toggle(row.id)}
             >
               <span className="design-row-title">{row.title}</span>
-              <span className="design-row-value">{open ? '' : row.summary}</span>
+              <span className="design-row-value">
+                {open ? '' : row.summary}
+              </span>
               <span className="design-row-icon" aria-hidden="true">
                 {open ? <MinusIcon /> : <PlusIcon />}
               </span>

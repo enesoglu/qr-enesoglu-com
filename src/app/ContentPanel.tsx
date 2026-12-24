@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import { RadioGroup, Switch } from '../components/Controls';
-import { ChevronDownIcon, WarningIcon } from '../components/Icons';
+import { ChevronDownIcon } from '../components/Icons';
 import { validatePayload } from '../core/payloads';
 import type { Payload, PayloadKind } from '../core/types';
 import { kindLabels, kinds, useAppStore } from './store';
@@ -26,9 +26,9 @@ const labels: Record<string, string> = {
 };
 
 const placeholders: Record<string, string> = {
-  text: 'enesoglu.com',
-  ssid: 'Home-5G',
-  firstName: 'First name',
+  text: 'Enter text or URL',
+  ssid: 'Enter network name',
+  firstName: 'Ada',
   to: 'name@example.com',
   number: '+90 555 000 00 00',
 };
@@ -63,27 +63,6 @@ function fieldType(field: string): string {
   return 'text';
 }
 
-export function useContentValidation() {
-  const { activeKind, payloads } = useAppStore();
-  const payload = payloads[activeKind];
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
-  let issues: { field: string; message: string }[] = [];
-  try {
-    issues = validatePayload(payload);
-  } catch {
-    /* Encoding status explains unavailable core features. */
-  }
-  const touch = (id: string) =>
-    setTouched((current) => (current[id] ? current : { ...current, [id]: true }));
-  const errorFor = (field: string) => {
-    const id = `content-${activeKind}-${field}`;
-    return touched[id]
-      ? issues.find((issue) => issue.field === field)?.message
-      : undefined;
-  };
-  return { payload, activeKind, touch, errorFor };
-}
-
 function primaryFieldValue(payload: Payload): string {
   switch (payload.kind) {
     case 'text':
@@ -100,6 +79,36 @@ function primaryFieldValue(payload: Payload): string {
   }
 }
 
+function headlineLengthBucket(text: string): 'short' | 'medium' | 'long' {
+  const length = text.trim().length;
+  if (length > 26 || text.includes('\n')) return 'long';
+  if (length > 15) return 'medium';
+  return 'short';
+}
+
+export function useContentValidation() {
+  const { activeKind, payloads } = useAppStore();
+  const payload = payloads[activeKind];
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  let issues: { field: string; message: string }[] = [];
+  try {
+    issues = validatePayload(payload);
+  } catch {
+    /* Encoding status explains unavailable core features. */
+  }
+  const touch = (id: string) =>
+    setTouched((current) =>
+      current[id] ? current : { ...current, [id]: true },
+    );
+  const errorFor = (field: string) => {
+    const id = `content-${activeKind}-${field}`;
+    return touched[id]
+      ? issues.find((issue) => issue.field === field)?.message
+      : undefined;
+  };
+  return { payload, activeKind, touch, errorFor };
+}
+
 export function ContentHero({
   touch,
   errorFor,
@@ -113,6 +122,9 @@ export function ContentHero({
   const id = `content-${activeKind}-${primaryField}`;
   const value = primaryFieldValue(payload);
   const error = errorFor(primaryField);
+  const lengthBucket = headlineLengthBucket(
+    value || placeholders[primaryField] || '',
+  );
 
   return (
     <section className="content-hero" aria-label="QR content">
@@ -122,6 +134,7 @@ export function ContentHero({
       {primaryField === 'text' ? (
         <div
           className="headline-grow"
+          data-length={lengthBucket}
           data-replicated-value={value || placeholders.text}
         >
           <textarea
@@ -133,7 +146,9 @@ export function ContentHero({
             autoComplete="off"
             aria-invalid={!!error}
             aria-describedby={error ? `${id}-error` : undefined}
-            onChange={(event) => updatePayload(primaryField, event.target.value)}
+            onChange={(event) =>
+              updatePayload(primaryField, event.target.value)
+            }
             onBlur={() => touch(id)}
           />
         </div>
@@ -141,6 +156,7 @@ export function ContentHero({
         <input
           id={id}
           className="headline-input"
+          data-length={lengthBucket}
           type={fieldType(primaryField)}
           value={value}
           placeholder={placeholders[primaryField]}
@@ -153,8 +169,7 @@ export function ContentHero({
       )}
       {error && (
         <p className="field-error" id={`${id}-error`} role="status">
-          <WarningIcon />
-          <span>{error}</span>
+          {error}
         </p>
       )}
       <div className="kind-tabs-wrap">
@@ -224,9 +239,8 @@ export function ContentSecondaryFields({
     const shared = {
       id,
       value: String(value),
-      onChange: (
-        event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-      ) => updatePayload(field, event.target.value),
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        updatePayload(field, event.target.value),
       onBlur: () => touch(id),
       'aria-invalid': !!error,
       'aria-describedby': error ? `${id}-error` : undefined,
@@ -258,8 +272,7 @@ export function ContentSecondaryFields({
         )}
         {error && (
           <p className="field-error" id={`${id}-error`} role="status">
-            <WarningIcon />
-            <span>{error}</span>
+            {error}
           </p>
         )}
       </div>

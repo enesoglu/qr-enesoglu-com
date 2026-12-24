@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { LockIcon, QrPlaceholderIcon } from '../components/Icons';
 import { svgToPngBlob } from '../core/export/png';
 import type { Payload } from '../core/types';
@@ -19,6 +19,25 @@ export function downloadFilename(
 ) {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `qr-${kind}-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.${format}`;
+}
+
+/**
+ * Crops the quiet-zone margin from the preview SVG's viewBox so the card's own
+ * padding controls the edge-to-code distance. Exported files and scan checks
+ * still use the unmodified SVG with the full quiet zone.
+ */
+export function cropSvgMarginForDisplay(svg: string): string {
+  const marginMatch = /data-qr-margin="(\d+)"/.exec(svg);
+  const viewBoxMatch = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
+  if (!marginMatch || !viewBoxMatch) return svg;
+  const margin = Number(marginMatch[1]);
+  const extent = Number(viewBoxMatch[1]);
+  const inner = extent - margin * 2;
+  if (margin <= 0 || inner <= 0) return svg;
+  return svg.replace(
+    viewBoxMatch[0],
+    `viewBox="${margin} ${margin} ${inner} ${inner}"`,
+  );
 }
 
 export function emptyPreviewState(
@@ -140,12 +159,16 @@ export function PreviewSurface({
   svg,
   kindLabel,
   transparent,
+  backgroundColor,
+  margin,
   pending,
   emptyIcon,
 }: {
   svg: string;
   kindLabel: string;
   transparent: boolean;
+  backgroundColor: string;
+  margin: number;
   pending: boolean;
   emptyIcon: 'lock' | 'qr';
 }) {
@@ -163,15 +186,23 @@ export function PreviewSurface({
       </div>
     );
   }
+  const displaySvg = cropSvgMarginForDisplay(svg);
+  const surfaceStyle = {
+    '--qr-margin': margin,
+    ...(!transparent && backgroundColor.toLowerCase() !== '#ffffff'
+      ? { backgroundColor }
+      : {}),
+  } as CSSProperties;
   return (
     <div
       className={`preview-surface${transparent ? ' preview-surface--checker' : ''}`}
+      style={surfaceStyle}
       aria-busy={pending}
     >
       <img
-        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
-        width="320"
-        height="320"
+        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(displaySvg)}`}
+        width="340"
+        height="340"
         alt={`QR code preview for ${kindLabel}`}
       />
     </div>
@@ -200,6 +231,8 @@ export function PreviewCard() {
           svg={rendered.svg}
           kindLabel={kindLabels[rendered.activeKind]}
           transparent={design.background.transparent}
+          backgroundColor={design.background.color}
+          margin={design.margin}
           pending={pending}
           emptyIcon={emptyState.icon}
         />

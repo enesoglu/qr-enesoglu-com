@@ -15,6 +15,7 @@ import {
   formatExportSummary,
   validPngSize,
 } from './ExportOptions';
+import { cropSvgMarginForDisplay } from './PreviewCard';
 import { errorMessage, useAppStore } from './store';
 
 const MAX_PREVIEW_TILES = 8;
@@ -199,7 +200,14 @@ export function BulkPanel() {
               aria-label="Generation progress"
             />
           ) : (
-            <p className="status-line" role="status">
+            <p
+              className={
+                errorCount > 0 || pending
+                  ? `status-line${errorCount > 0 ? ' status-line--error' : ''}`
+                  : 'sr-only'
+              }
+              role="status"
+            >
               {pending
                 ? 'Checking input…'
                 : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}, ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
@@ -220,25 +228,26 @@ export function BulkPanel() {
         )}
       </div>
 
+      <fieldset className="bulk-format-bar" disabled={!!progress}>
+        <RadioGroup
+          label="Input format"
+          compact
+          value={bulkFormat}
+          options={['Plain text', 'CSV', 'TSV'] as const}
+          onChange={setBulkFormat}
+        />
+        {bulkFormat !== 'Plain text' && (
+          <Checkbox
+            label="First row is a header"
+            checked={bulkHasHeader}
+            disabled={!!progress}
+            onChange={setBulkHasHeader}
+          />
+        )}
+      </fieldset>
+
       <div className="bulk-workspace">
         <div className="bulk-left">
-          <fieldset className="bulk-format-bar" disabled={!!progress}>
-            <RadioGroup
-              label="Input format"
-              value={bulkFormat}
-              options={['Plain text', 'CSV', 'TSV'] as const}
-              onChange={setBulkFormat}
-            />
-            {bulkFormat !== 'Plain text' && (
-              <Checkbox
-                label="First row is a header"
-                checked={bulkHasHeader}
-                disabled={!!progress}
-                onChange={setBulkHasHeader}
-              />
-            )}
-          </fieldset>
-
           <label className="brand-field">
             <span className="brand-field-label">
               {bulkFormat === 'Plain text'
@@ -316,7 +325,7 @@ export function BulkPanel() {
                         width="160"
                         height="160"
                         alt={index === 0 ? 'First bulk code preview' : ''}
-                        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`}
+                        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(cropSvgMarginForDisplay(preview.svg))}`}
                       />
                     </div>
                   );
@@ -338,7 +347,7 @@ export function BulkPanel() {
                       width="160"
                       height="160"
                       alt={index === 0 ? 'First bulk code preview' : ''}
-                      src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`}
+                      src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(cropSvgMarginForDisplay(preview.svg))}`}
                     />
                   </div>
                 );
