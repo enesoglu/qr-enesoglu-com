@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { LockIcon, QrPlaceholderIcon } from '../components/Icons';
+import { validatePayload } from '../core/payloads';
 import { svgToPngBlob } from '../core/export/png';
-import type { Payload } from '../core/types';
+import type { Payload, PayloadIssue } from '../core/types';
 import { LogoAdvice } from './LogoAdvice';
 import { ExportOptions, validPngSize } from './ExportOptions';
 import { ScanStatus } from './ScanStatus';
@@ -41,9 +42,19 @@ export function cropSvgMarginForDisplay(svg: string): string {
   );
 }
 
+/** Wrong fields are named beside the empty code, as the Wi-Fi panel does. */
+const namedFields: Partial<Record<string, string>> = {
+  email: 'email address',
+  to: 'recipient email',
+  website: 'website',
+  phone: 'phone number',
+  number: 'phone number',
+};
+
 export function emptyPreviewState(
   payload: Payload,
   fallbackError: string,
+  issues: PayloadIssue[] = [],
 ): { icon: 'lock' | 'qr'; message: string } {
   if (
     payload.kind === 'wifi' &&
@@ -55,6 +66,12 @@ export function emptyPreviewState(
   if (payload.kind === 'wifi' && !payload.ssid.trim()) {
     return { icon: 'qr', message: 'Add a network name to see the code.' };
   }
+  const wrong = issues.find((issue) => namedFields[issue.field]);
+  if (wrong)
+    return {
+      icon: 'qr',
+      message: `Correct the ${namedFields[wrong.field]} to see the code.`,
+    };
   if (payload.kind === 'text') {
     return {
       icon: 'qr',
@@ -109,7 +126,17 @@ export function useQrPreview() {
     typeof ClipboardItem !== 'undefined' &&
     typeof navigator.clipboard?.write === 'function';
   const expected = encodedData({ payloads, activeKind }).data;
-  const emptyState = emptyPreviewState(payloads[activeKind], rendered.error);
+  let issues: PayloadIssue[] = [];
+  try {
+    issues = validatePayload(payloads[activeKind]);
+  } catch {
+    /* The encoded error explains unavailable core features. */
+  }
+  const emptyState = emptyPreviewState(
+    payloads[activeKind],
+    rendered.error,
+    issues,
+  );
 
   async function exportImage(copy = false) {
     if (!ready) return;

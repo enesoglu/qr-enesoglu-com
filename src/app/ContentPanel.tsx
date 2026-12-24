@@ -281,7 +281,10 @@ export function ContentSecondaryFields({
 
   if (payload.kind === 'contact') {
     return (
-      <section className="secondary-fields" aria-label="Contact details">
+      <section
+        className="secondary-fields contact-fields"
+        aria-label="Contact details"
+      >
         {renderField('lastName', payload.lastName)}
         <div className="fields-two">
           {renderField('organization', payload.organization)}
@@ -292,8 +295,10 @@ export function ContentSecondaryFields({
           {renderField('email', payload.email)}
         </div>
         {renderField('website', payload.website)}
-        {renderField('address', payload.address)}
-        {renderField('note', payload.note)}
+        <div className="fields-two">
+          {renderField('address', payload.address)}
+          {renderField('note', payload.note)}
+        </div>
       </section>
     );
   }

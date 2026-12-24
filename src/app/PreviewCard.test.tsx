@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { createEmptyPayload, validatePayload } from '../core/payloads';
 import { svgToPngBlob } from '../core/export/png';
-import { PreviewCard } from './PreviewCard';
+import { emptyPreviewState, PreviewCard } from './PreviewCard';
 import { useAppStore } from './store';
 
 vi.mock('../core/export/png', () => ({ svgToPngBlob: vi.fn() }));
@@ -39,4 +40,37 @@ it('starts writing to the clipboard before PNG rasterization finishes', async ()
 
   finish(png);
   await screen.findByText('Image copied.');
+});
+
+it('names the wrong field beside the empty code, as Wi-Fi does', () => {
+  const contact = {
+    ...createEmptyPayload('contact'),
+    firstName: 'Ada',
+    lastName: 'Person',
+  };
+  const withBadEmail = { ...contact, email: 'ada@example' };
+  expect(
+    emptyPreviewState(withBadEmail, '', validatePayload(withBadEmail)).message,
+  ).toBe('Correct the email address to see the code.');
+
+  const withBadWebsite = { ...contact, email: '', website: 'not a url' };
+  expect(
+    emptyPreviewState(withBadWebsite, '', validatePayload(withBadWebsite))
+      .message,
+  ).toBe('Correct the website to see the code.');
+
+  const withBadPhone = { kind: 'phone', number: 'call me' } as const;
+  expect(
+    emptyPreviewState(withBadPhone, '', validatePayload(withBadPhone)).message,
+  ).toBe('Correct the phone number to see the code.');
+
+  const email = { kind: 'email', to: 'bad', subject: '', body: '' } as const;
+  expect(emptyPreviewState(email, '', validatePayload(email)).message).toBe(
+    'Correct the recipient email to see the code.',
+  );
+
+  // A form with nothing wrong keeps the general prompt.
+  expect(emptyPreviewState(contact, '', validatePayload(contact)).message).toBe(
+    'Complete the fields to see the code.',
+  );
 });
