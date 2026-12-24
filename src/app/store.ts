@@ -53,6 +53,7 @@ interface AppState {
   payloads: Record<PayloadKind, Payload>;
   activeKind: PayloadKind;
   design: QrDesign;
+  previousDesign: QrDesign | null;
   exportOptions: Preferences['exportOptions'];
   mode: 'Single' | 'Bulk';
   setKind: (kind: PayloadKind) => void;
@@ -62,6 +63,7 @@ interface AppState {
   setMode: (mode: AppState['mode']) => void;
   setLogo: (logo: LogoOptions | null) => boolean;
   resetDesign: () => void;
+  undoResetDesign: () => void;
 }
 export function createAppStore() {
   const preferences = createPreferencesStorage();
@@ -84,6 +86,7 @@ export function createAppStore() {
         },
         activeKind: 'text',
         design: defaultDesign(),
+        previousDesign: null,
         exportOptions: { format: 'png', sizePx: 1024 },
         mode: 'Single',
         setKind: (activeKind) => set({ activeKind }),
@@ -97,7 +100,7 @@ export function createAppStore() {
               },
             },
           })),
-        setDesign: (design) => set({ design }),
+        setDesign: (design) => set({ design, previousDesign: null }),
         setExport: (options) =>
           set((state) => ({
             exportOptions: { ...state.exportOptions, ...options },
@@ -114,11 +117,22 @@ export function createAppStore() {
                 logo,
                 errorCorrection: raised ? 'H' : state.design.errorCorrection,
               },
+              previousDesign: null,
             };
           });
           return raised;
         },
-        resetDesign: () => set({ design: defaultDesign() }),
+        resetDesign: () =>
+          set((state) => ({
+            previousDesign: structuredClone(state.design),
+            design: defaultDesign(),
+          })),
+        undoResetDesign: () =>
+          set((state) =>
+            state.previousDesign
+              ? { design: state.previousDesign, previousDesign: null }
+              : state,
+          ),
       }),
       {
         name: preferencesKey,

@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Checkbox, FileDropZone, RadioGroup } from '../components/Controls';
+import { WarningIcon } from '../components/Icons';
 import {
-  parseBatchInput,
   createBatchZip,
   fitsBatchInput,
-  MAX_INPUT_BYTES,
   inputSizeMessage,
+  MAX_INPUT_BYTES,
+  parseBatchInput,
 } from '../core/batch';
-import { RadioGroup } from '../components/Controls';
 import { createBatchRasterizer } from '../core/export/png';
 import { renderSvg } from '../core/render';
+import {
+  ExportOptions,
+  formatExportSummary,
+  validPngSize,
+} from './ExportOptions';
 import { errorMessage, useAppStore } from './store';
-import { ExportOptions, validPngSize } from './ExportOptions';
+
+const MAX_PREVIEW_TILES = 8;
 
 export function BulkPanel() {
   const {
@@ -42,25 +49,31 @@ export function BulkPanel() {
     parsed.errors.length +
     (parsed.omittedErrors ?? 0) +
     Number(!!parsed.blockingError);
-  const preview = useMemo(() => {
-    try {
-      return parsed.rows[0]
-        ? {
-            svg: renderSvg(parsed.rows[0].data, design, { sizePx: 160 }),
+
+  const previews = useMemo(
+    () =>
+      parsed.rows.slice(0, MAX_PREVIEW_TILES).map((row) => {
+        try {
+          return {
+            svg: renderSvg(row.data, design, { sizePx: 160 }),
             error: '',
-          }
-        : { svg: '', error: '' };
-    } catch (error) {
-      return { svg: '', error: errorMessage(error) };
-    }
-  }, [parsed, design]);
+          };
+        } catch (error) {
+          return { svg: '', error: errorMessage(error) };
+        }
+      }),
+    [parsed.rows, design],
+  );
+
   const [progress, setProgress] = useState<{
     done: number;
     total: number;
   } | null>(null);
   const [message, setMessage] = useState('');
+  const [showExport, setShowExport] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const uploadRequest = useRef(0);
+
   useEffect(
     () => () => {
       controller.current?.abort();
@@ -69,6 +82,7 @@ export function BulkPanel() {
     },
     [],
   );
+
   async function upload(file?: File) {
     if (!file || controller.current) return;
     const token = ++uploadRequest.current;
@@ -94,6 +108,7 @@ export function BulkPanel() {
       if (token === uploadRequest.current) setMessage(errorMessage(error));
     }
   }
+
   async function generate() {
     if (
       controller.current ||
@@ -145,131 +160,56 @@ export function BulkPanel() {
       }
     }
   }
+
+  const tileCount = progress
+    ? Math.min(MAX_PREVIEW_TILES, progress.total)
+    : Math.max(4, previews.length);
+  const completedTiles = progress
+    ? progress.total <= MAX_PREVIEW_TILES
+      ? progress.done
+      : progress.done >= progress.total
+        ? MAX_PREVIEW_TILES
+        : Math.min(
+            MAX_PREVIEW_TILES - 1,
+            Math.floor((progress.done / progress.total) * MAX_PREVIEW_TILES),
+          )
+    : previews.length;
+
   return (
-    <section className="panel bulk-panel">
-      <h2>Bulk</h2>
-      <fieldset disabled={!!progress}>
-        <RadioGroup
-          label="Input format"
-          value={bulkFormat}
-          options={['Plain text', 'CSV', 'TSV']}
-          onChange={setBulkFormat}
-        />
-        {bulkFormat !== 'Plain text' && (
-          <label>
-            <input
-              type="checkbox"
-              checked={bulkHasHeader}
-              onChange={(event) => setBulkHasHeader(event.target.checked)}
+    <section className="bulk-panel" aria-label="Bulk QR codes">
+      <div className="bulk-hero">
+        <div className="bulk-hero-main">
+          <span className="hero-eyebrow">
+            {progress
+              ? 'Generating codes'
+              : pending
+                ? 'Checking input…'
+                : 'Bulk codes'}
+          </span>
+          <h2 className="bulk-headline">
+            {progress
+              ? `${progress.done} of ${progress.total}`
+              : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}`}
+          </h2>
+          {progress ? (
+            <progress
+              className="bulk-progress-bar"
+              max={progress.total}
+              value={progress.done}
+              aria-label="Generation progress"
             />
-            First row is a header
-          </label>
-        )}
-      </fieldset>
-      <label className="field">
-        {bulkFormat === 'Plain text'
-          ? 'One item per line'
-          : 'Data in the first column, optional filename in the second'}
-        <textarea
-          rows={8}
-          value={bulkInput}
-          disabled={!!progress}
-          onChange={(event) => {
-            uploadRequest.current++;
-            if (!fitsBatchInput(event.target.value)) {
-              setMessage(inputSizeMessage);
-              return;
-            }
-            setMessage('');
-            setBulkInput(event.target.value);
-          }}
-        />
-      </label>
-      <label
-        className="drop-zone"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          void upload(event.dataTransfer.files[0]);
-        }}
-      >
-        Upload CSV, TSV or TXT, or drop a file here
-        <input
-          aria-label="Upload CSV, TSV or TXT"
-          type="file"
-          accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
-          disabled={!!progress}
-          onChange={(event) => {
-            void upload(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
-      </label>
-      <p role="status">
-        {pending
-          ? 'Checking input…'
-          : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}, ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
-      </p>
-      {!!parsed.errors.length && (
-        <ul>
-          {parsed.errors.map((error, index) => (
-            <li key={index}>
-              Line {error.line}: {error.message}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!!parsed.omittedErrors && (
-        <p>{parsed.omittedErrors} additional errors.</p>
-      )}
-      {parsed.blockingError && <p role="alert">{parsed.blockingError}</p>}
-      <div className="bulk-design">
-        {preview.svg && (
-          <img
-            width="160"
-            height="160"
-            alt="First bulk code preview"
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`}
-          />
-        )}
-        <p>Uses your current Single design.</p>
-        {preview.error && <p role="status">{preview.error}</p>}
-        <button
-          type="button"
-          disabled={!!progress}
-          onClick={() => setMode('Single')}
-        >
-          Edit design
-        </button>
-      </div>
-      <fieldset disabled={!!progress}>
-        <legend>Export options</legend>
-        <ExportOptions />
-      </fieldset>
-      <button
-        className="primary"
-        disabled={
-          !!progress ||
-          pending ||
-          !!parsed.blockingError ||
-          !parsed.rows.length ||
-          (exportOptions.format === 'png' &&
-            !validPngSize(exportOptions.sizePx))
-        }
-        onClick={() => void generate()}
-      >
-        Generate ZIP
-      </button>
-      {progress && (
-        <div>
-          <label>
-            Generation progress{' '}
-            <progress max={progress.total} value={progress.done} />
-          </label>
-          <p>
-            {progress.done} / {progress.total}
-          </p>
+          ) : (
+            <p className="status-line" role="status">
+              {pending
+                ? 'Checking input…'
+                : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}, ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
+            </p>
+          )}
+        </div>
+        {progress && (
           <button
+            type="button"
+            className="btn-secondary"
             onClick={() => {
               controller.current?.abort();
               setMessage('Cancelling…');
@@ -277,9 +217,199 @@ export function BulkPanel() {
           >
             Cancel
           </button>
+        )}
+      </div>
+
+      <div className="bulk-workspace">
+        <div className="bulk-left">
+          <fieldset className="bulk-format-bar" disabled={!!progress}>
+            <RadioGroup
+              label="Input format"
+              value={bulkFormat}
+              options={['Plain text', 'CSV', 'TSV'] as const}
+              onChange={setBulkFormat}
+            />
+            {bulkFormat !== 'Plain text' && (
+              <Checkbox
+                label="First row is a header"
+                checked={bulkHasHeader}
+                disabled={!!progress}
+                onChange={setBulkHasHeader}
+              />
+            )}
+          </fieldset>
+
+          <label className="brand-field">
+            <span className="brand-field-label">
+              {bulkFormat === 'Plain text'
+                ? 'One item per line'
+                : 'Data in the first column, optional filename in the second'}
+            </span>
+            <textarea
+              className="brand-textarea bulk-textarea"
+              rows={8}
+              value={bulkInput}
+              disabled={!!progress}
+              placeholder={
+                bulkFormat === 'Plain text'
+                  ? 'enesoglu.com\nqr.enesoglu.com'
+                  : 'https://enesoglu.com,home'
+              }
+              onChange={(event) => {
+                uploadRequest.current++;
+                if (!fitsBatchInput(event.target.value)) {
+                  setMessage(inputSizeMessage);
+                  return;
+                }
+                setMessage('');
+                setBulkInput(event.target.value);
+              }}
+            />
+          </label>
+
+          {!!parsed.errors.length && (
+            <ul className="bulk-errors">
+              {parsed.errors.map((error, index) => (
+                <li className="bulk-error-item" key={index}>
+                  <WarningIcon />
+                  <span>
+                    Line {error.line}: {error.message}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!!parsed.omittedErrors && (
+            <p className="field-error">
+              <WarningIcon />
+              <span>{parsed.omittedErrors} additional errors.</span>
+            </p>
+          )}
+          {parsed.blockingError && (
+            <p className="field-error" role="alert">
+              <WarningIcon />
+              <span>{parsed.blockingError}</span>
+            </p>
+          )}
+
+          <div>
+            <FileDropZone
+              compact
+              label="Upload CSV, TSV or TXT"
+              buttonLabel="Upload a CSV, TSV or TXT file"
+              accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+              disabled={!!progress}
+              onFile={(file) => void upload(file)}
+            />
+          </div>
         </div>
-      )}
-      <p role="status">{message}</p>
+
+        <div className="bulk-right">
+          <div className="bulk-grid" aria-label="Bulk QR previews">
+            {Array.from({ length: tileCount }, (_, index) => {
+              const preview = previews[index];
+              if (progress) {
+                if (index < completedTiles && preview?.svg) {
+                  return (
+                    <div className="bulk-tile" key={index}>
+                      <img
+                        width="160"
+                        height="160"
+                        alt={index === 0 ? 'First bulk code preview' : ''}
+                        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`}
+                      />
+                    </div>
+                  );
+                }
+                const isActive = index === completedTiles;
+                return (
+                  <div className="bulk-tile bulk-tile--slot" key={index}>
+                    <span
+                      className={`bulk-tile-dot${isActive ? ' bulk-tile-dot--active' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </div>
+                );
+              }
+              if (preview?.svg) {
+                return (
+                  <div className="bulk-tile" key={index}>
+                    <img
+                      width="160"
+                      height="160"
+                      alt={index === 0 ? 'First bulk code preview' : ''}
+                      src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`}
+                    />
+                  </div>
+                );
+              }
+              return (
+                <div className="bulk-tile bulk-tile--slot" key={index}>
+                  <span className="bulk-tile-dot" aria-hidden="true" />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bulk-design-note">
+            <span>Uses your current single design.</span>
+            <button
+              type="button"
+              className="btn-text"
+              disabled={!!progress}
+              onClick={() => setMode('Single')}
+            >
+              Edit design
+            </button>
+          </div>
+          {previews[0]?.error && (
+            <p className="field-error" role="status">
+              <WarningIcon />
+              <span>{previews[0].error}</span>
+            </p>
+          )}
+
+          <div className="bulk-export-row">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={
+                !!progress ||
+                pending ||
+                !!parsed.blockingError ||
+                !parsed.rows.length ||
+                (exportOptions.format === 'png' &&
+                  !validPngSize(exportOptions.sizePx))
+              }
+              onClick={() => void generate()}
+            >
+              Generate ZIP
+            </button>
+            <button
+              type="button"
+              className="btn-summary-toggle"
+              aria-expanded={showExport}
+              disabled={!!progress}
+              onClick={() => setShowExport((open) => !open)}
+            >
+              {formatExportSummary(exportOptions)}
+            </button>
+          </div>
+
+          {showExport && (
+            <fieldset className="bulk-export-drawer" disabled={!!progress}>
+              <legend className="sr-only">Export options</legend>
+              <ExportOptions />
+            </fieldset>
+          )}
+
+          {message && (
+            <p className="status-line" role="status">
+              {message}
+            </p>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

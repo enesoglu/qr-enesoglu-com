@@ -6,9 +6,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BulkPanel } from './BulkPanel';
-import { useAppStore, defaultDesign } from './store';
 import { createBatchZip } from '../core/batch';
+import { BulkPanel } from './BulkPanel';
+import { defaultDesign, useAppStore } from './store';
+
 vi.mock('../core/batch', async (original) => ({
   ...(await original<typeof import('../core/batch')>()),
   createBatchZip: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('../core/batch', async (original) => ({
 vi.mock('../core/export/png', () => ({
   createBatchRasterizer: () => ({ rasterize: vi.fn(), dispose: vi.fn() }),
 }));
+
 beforeEach(() => {
   useAppStore.setState({
     bulkInput: '',
@@ -30,6 +32,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+
 it('parses row summaries with original line diagnostics and preserves input while editing design', async () => {
   render(<BulkPanel />);
   fireEvent.click(screen.getByRole('radio', { name: 'CSV' }));
@@ -52,16 +55,28 @@ it('parses row summaries with original line diagnostics and preserves input whil
     bulkHasHeader: true,
   });
 });
+
 it.each(['picker', 'drop'])(
-  'loads a TSV via the %s with the first row preserved',
+  'loads a TSV via the %s with the first row preserved and shows drag-over state without raw file input',
   async (method) => {
     render(<BulkPanel />);
     const input = screen.getByLabelText('Upload CSV, TSV or TXT');
+    expect(input.className).toContain('sr-only');
     expect(input.getAttribute('accept')).toContain('.tsv');
+    const dropZone = input.closest('.file-drop')!;
+    expect(dropZone.getAttribute('data-drag-over')).toBe('false');
+    fireEvent.dragEnter(dropZone);
+    expect(dropZone.getAttribute('data-drag-over')).toBe('true');
+
     const file = new File(['url\tname\nsecond\tnext'], 'content.TSV');
-    if (method === 'picker')
+    if (method === 'picker') {
+      fireEvent.dragLeave(dropZone);
+      expect(dropZone.getAttribute('data-drag-over')).toBe('false');
       fireEvent.change(input, { target: { files: [file] } });
-    else fireEvent.drop(input, { dataTransfer: { files: [file] } });
+    } else {
+      fireEvent.drop(input, { dataTransfer: { files: [file] } });
+      expect(dropZone.getAttribute('data-drag-over')).toBe('false');
+    }
     await screen.findByText('File loaded.');
     expect(useAppStore.getState()).toMatchObject({
       bulkFormat: 'TSV',
@@ -70,6 +85,7 @@ it.each(['picker', 'drop'])(
     expect(await screen.findByText('2 codes, 0 errors')).toBeTruthy();
   },
 );
+
 it('rejects oversized pasted text while preserving the existing editor input', () => {
   useAppStore.setState({ bulkInput: 'keep' });
   render(<BulkPanel />);
@@ -81,6 +97,7 @@ it('rejects oversized pasted text while preserving the existing editor input', (
   ).toBeTruthy();
   expect(useAppStore.getState().bulkInput).toBe('keep');
 });
+
 it('disables ZIP export when quoted row boundaries are ambiguous', () => {
   useAppStore.setState({
     bulkInput: 'ok,first\n"bad,second\nlost,third',
@@ -93,7 +110,8 @@ it('disables ZIP export when quoted row boundaries are ambiguous', () => {
       .disabled,
   ).toBe(true);
 });
-it('cancels an in-flight generation using its abort signal', async () => {
+
+it('shows progress headline and cancels an in-flight generation using its abort signal', async () => {
   vi.mocked(createBatchZip).mockImplementation(
     (_rows, options) =>
       new Promise((_resolve, reject) => {
@@ -108,6 +126,8 @@ it('cancels an in-flight generation using its abort signal', async () => {
   useAppStore.setState({ bulkInput: 'one\ntwo\nthree' });
   render(<BulkPanel />);
   fireEvent.click(screen.getByText('Generate ZIP'));
+  expect(screen.getByText('Generating codes')).toBeTruthy();
+  expect(screen.getByText('1 of 3')).toBeTruthy();
   expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(1);
   fireEvent.click(screen.getByText('Cancel'));
   await screen.findByText('Generation cancelled.');
@@ -116,6 +136,7 @@ it('cancels an in-flight generation using its abort signal', async () => {
   );
   expect(screen.queryByRole('progressbar')).toBeNull();
 });
+
 it('aborts generation when the panel unmounts', async () => {
   vi.mocked(createBatchZip).mockImplementation(
     (_rows, options) =>

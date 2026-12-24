@@ -33,10 +33,6 @@ test('keyboard navigation changes mode, closes warnings and reaches the footer',
   await page.goto('/');
   await page.keyboard.press('Tab');
   await expect(
-    page.getByRole('link', { name: 'View source on GitHub' }),
-  ).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(
     page.getByRole('radio', { name: 'Single', exact: true }),
   ).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -45,18 +41,26 @@ test('keyboard navigation changes mode, closes warnings and reaches the footer',
   ).toBeChecked();
   await page.getByRole('textbox').waitFor();
   await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: /Switch to (dark|light) theme/ }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('link', { name: 'enesoglu', exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('radio', { name: 'Plain text' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('textbox')).toBeFocused();
   await page.keyboard.type('Keyboard bulk code');
   await expect(page.getByText('1 code, 0 errors')).toBeVisible();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
+  await page.getByRole('radio', { name: 'Bulk', exact: true }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(
     page.getByRole('radio', { name: 'Single', exact: true }),
   ).toBeChecked();
-  await page.getByLabel('Quiet zone').fill('0');
+  await page.getByRole('button', { name: /Advanced/ }).click();
+  await page.getByLabel(/Quiet zone/).fill('0');
   const summary = page.locator('summary');
   await expect(summary).toBeVisible();
   await summary.focus();
@@ -68,7 +72,7 @@ test('keyboard navigation changes mode, closes warnings and reaches the footer',
   const footer = page.locator('footer a');
   for (
     let step = 0;
-    step < 20 &&
+    step < 30 &&
     !(await footer.evaluate((element) => element === document.activeElement));
     step++
   ) {

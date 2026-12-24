@@ -1,6 +1,19 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import {
+  Checkbox,
+  ColorInput,
+  FileDropZone,
+  RadioGroup,
+  ShapePicker,
+  Switch,
+} from '../components/Controls';
+import {
+  ChevronDownIcon,
+  MinusIcon,
+  PlusIcon,
+  WarningIcon,
+} from '../components/Icons';
 import { renderShapePreview } from '../core/render';
-import { ColorInput, RadioGroup, ShapePicker } from '../components/Controls';
 import type { Fill, LogoOptions, QrDesign } from '../core/types';
 import { errorMessage, useAppStore } from './store';
 
@@ -14,15 +27,72 @@ const dotThumbnail = (
   shape: QrDesign['cornerDot']['shape'],
   idPrefix: string,
 ) => renderShapePreview('cornerDot', shape, { idPrefix });
+
 const bodyShapes = ['square', 'rounded', 'dot', 'diamond', 'fluid'] as const;
 const frameShapes = ['square', 'rounded', 'circle'] as const;
 const dotShapes = ['square', 'rounded', 'circle', 'diamond'] as const;
+const eccPercentages: Record<QrDesign['errorCorrection'], string> = {
+  L: '7%',
+  M: '15%',
+  Q: '25%',
+  H: '30%',
+};
+
+function capitalize(value: string): string {
+  return value.length ? value[0].toUpperCase() + value.slice(1) : value;
+}
+
+function colorName(hex: string): string {
+  const lower = hex.toLowerCase();
+  if (lower === '#000000') return 'Black';
+  if (lower === '#ffffff') return 'White';
+  return hex;
+}
+
+export function coloursSummary(design: QrDesign, compact = false): string {
+  const { fill } = design.body;
+  if (fill.type === 'linear')
+    return compact ? 'Linear' : 'Linear gradient';
+  if (fill.type === 'radial')
+    return compact ? 'Radial' : 'Radial gradient';
+  const fg = colorName(fill.color);
+  const bg = design.background.transparent
+    ? 'transparent'
+    : colorName(design.background.color).toLowerCase();
+  return `${fg} on ${bg}`;
+}
+
+export function shapesSummary(design: QrDesign, compact = false): string {
+  const body = design.body.shape;
+  const frame = design.cornerFrame.shape;
+  const dot = design.cornerDot.shape;
+  if (compact) {
+    if (body === frame && frame === dot) return capitalize(body);
+    return frame === dot
+      ? `${capitalize(body)}, ${frame}`
+      : `${capitalize(body)}, custom`;
+  }
+  const corners = frame === dot ? `${frame} corners` : 'custom corners';
+  return `${capitalize(body)} body, ${corners}`;
+}
+
+export function logoSummary(design: QrDesign): string {
+  return design.logo ? `Added, ${Math.round(design.logo.size * 100)}%` : 'None';
+}
+
+export function advancedSummary(design: QrDesign, compact = false): string {
+  const pct = eccPercentages[design.errorCorrection];
+  if (compact)
+    return design.margin === 4 ? pct : `${pct}, ${design.margin} mod`;
+  return `${pct} error correction, ${design.margin} module margin`;
+}
 
 export function ColorsPanel() {
   const { design, setDesign } = useAppStore();
   const fill = design.body.fill;
   const first = fill.type === 'solid' ? fill.color : fill.stops[0].color;
   const second = fill.type === 'solid' ? '#555555' : fill.stops[1].color;
+
   function setFill(next: Fill) {
     setDesign({ ...design, body: { ...design.body, fill: next } });
   }
@@ -37,131 +107,123 @@ export function ColorsPanel() {
         ],
       });
   }
+
   return (
-    <section className="panel">
-      <h2>Colors</h2>
-      <RadioGroup
-        label="Fill type"
-        value={fill.type}
-        options={['solid', 'linear', 'radial']}
-        onChange={(type) =>
-          setFill(
-            type === 'solid'
-              ? { type, color: first }
-              : type === 'linear'
-                ? {
-                    type,
-                    rotation: 0,
-                    stops: [
-                      { offset: 0, color: first },
-                      { offset: 1, color: second },
-                    ],
-                  }
-                : {
-                    type,
-                    stops: [
-                      { offset: 0, color: first },
-                      { offset: 1, color: second },
-                    ],
-                  },
-          )
-        }
-      />
-      <div className="fields two">
-        <ColorInput
-          label={fill.type === 'solid' ? 'Body color' : 'First color'}
-          value={first}
-          onChange={(color) => changeStop(0, color)}
-        />
-        {fill.type !== 'solid' && (
+    <div>
+      {fill.type === 'solid' ? (
+        <div className="fields-two">
           <ColorInput
-            label="Second color"
-            value={second}
-            onChange={(color) => changeStop(1, color)}
+            label="Code"
+            value={first}
+            onChange={(color) => changeStop(0, color)}
           />
-        )}
-      </div>
-      {fill.type === 'linear' && (
-        <label className="field">
-          Rotation · {fill.rotation}°
-          <input
-            type="range"
-            min={0}
-            max={360}
-            value={fill.rotation}
-            onChange={(event) =>
-              setFill({ ...fill, rotation: Number(event.target.value) })
+          <ColorInput
+            label="Background"
+            value={design.background.color}
+            onChange={(color) =>
+              setDesign({
+                ...design,
+                background: { ...design.background, color },
+              })
             }
           />
-        </label>
+        </div>
+      ) : (
+        <>
+          <div className="fields-two">
+            <ColorInput
+              label="First colour"
+              value={first}
+              onChange={(color) => changeStop(0, color)}
+            />
+            <ColorInput
+              label="Second colour"
+              value={second}
+              onChange={(color) => changeStop(1, color)}
+            />
+          </div>
+          {fill.type === 'linear' && (
+            <label className="brand-field">
+              <span className="brand-field-label">
+                Rotation · {fill.rotation}°
+              </span>
+              <input
+                className="brand-range"
+                type="range"
+                min={0}
+                max={360}
+                value={fill.rotation}
+                onChange={(event) =>
+                  setFill({ ...fill, rotation: Number(event.target.value) })
+                }
+              />
+            </label>
+          )}
+          <ColorInput
+            label="Background"
+            value={design.background.color}
+            onChange={(color) =>
+              setDesign({
+                ...design,
+                background: { ...design.background, color },
+              })
+            }
+          />
+        </>
       )}
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={
-            design.cornerFrame.color === null && design.cornerDot.color === null
-          }
-          onChange={(event) =>
-            setDesign({
-              ...design,
-              cornerFrame: {
-                ...design.cornerFrame,
-                color: event.target.checked ? null : first,
-              },
-              cornerDot: {
-                ...design.cornerDot,
-                color: event.target.checked ? null : first,
-              },
-            })
+      <div className="colours-bottom-row">
+        <RadioGroup
+          label="Fill type"
+          value={fill.type}
+          options={['solid', 'linear', 'radial'] as const}
+          formatLabel={capitalize}
+          onChange={(type) =>
+            setFill(
+              type === 'solid'
+                ? { type, color: first }
+                : type === 'linear'
+                  ? {
+                      type,
+                      rotation: 0,
+                      stops: [
+                        { offset: 0, color: first },
+                        { offset: 1, color: second },
+                      ],
+                    }
+                  : {
+                      type,
+                      stops: [
+                        { offset: 0, color: first },
+                        { offset: 1, color: second },
+                      ],
+                    },
+            )
           }
         />
-        Corner color follows body
-      </label>
-      {design.cornerFrame.color !== null && (
-        <ColorInput
-          label="Corner color"
-          value={design.cornerFrame.color}
-          onChange={(color) =>
-            setDesign({
-              ...design,
-              cornerFrame: { ...design.cornerFrame, color },
-              cornerDot: { ...design.cornerDot, color },
-            })
-          }
-        />
-      )}
-      <ColorInput
-        label="Background color"
-        value={design.background.color}
-        onChange={(color) =>
-          setDesign({ ...design, background: { ...design.background, color } })
-        }
-      />
-      <label className="check">
-        <input
-          type="checkbox"
-          role="switch"
+        <Switch
+          label="Transparent background"
           checked={design.background.transparent}
-          onChange={(event) =>
+          onChange={(transparent) =>
             setDesign({
               ...design,
-              background: {
-                ...design.background,
-                transparent: event.target.checked,
-              },
+              background: { ...design.background, transparent },
             })
           }
         />
-        Transparent background
-      </label>
-    </section>
+      </div>
+    </div>
   );
 }
+
 export function ShapesPanel() {
   const { design, setDesign } = useAppStore();
+  const fill = design.body.fill;
+  const first = fill.type === 'solid' ? fill.color : fill.stops[0].color;
+  const followsBody =
+    design.cornerFrame.color === null && design.cornerDot.color === null;
+
   return (
-    <section className="panel">
-      <h2>Shapes</h2>
+    <div>
       <ShapePicker
         label="Body"
         thumbnail={bodyThumbnail}
@@ -192,9 +254,42 @@ export function ShapesPanel() {
           setDesign({ ...design, cornerDot: { ...design.cornerDot, shape } })
         }
       />
-    </section>
+      <div className="brand-field">
+        <Checkbox
+          label="Corner colour follows body"
+          checked={followsBody}
+          onChange={(checked) =>
+            setDesign({
+              ...design,
+              cornerFrame: {
+                ...design.cornerFrame,
+                color: checked ? null : first,
+              },
+              cornerDot: {
+                ...design.cornerDot,
+                color: checked ? null : first,
+              },
+            })
+          }
+        />
+      </div>
+      {design.cornerFrame.color !== null && (
+        <ColorInput
+          label="Corner colour"
+          value={design.cornerFrame.color}
+          onChange={(color) =>
+            setDesign({
+              ...design,
+              cornerFrame: { ...design.cornerFrame, color },
+              cornerDot: { ...design.cornerDot, color },
+            })
+          }
+        />
+      )}
+    </div>
   );
 }
+
 export async function readLogo(file: File): Promise<LogoOptions> {
   if (
     !['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(
@@ -224,15 +319,19 @@ export async function readLogo(file: File): Promise<LogoOptions> {
   });
   return { src, aspectRatio, size: 0.2, padding: 1, clearModules: true };
 }
+
 export function LogoPanel() {
   const { design, setLogo } = useAppStore();
   const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
+
   async function upload(file?: File) {
     if (!file) return;
     const token = ++request.current;
     setBusy(true);
+    setIsError(false);
     setMessage('Reading image…');
     try {
       const logo = await readLogo(file);
@@ -243,46 +342,46 @@ export function LogoPanel() {
             : 'Logo added.',
         );
     } catch (error) {
-      if (request.current === token) setMessage(errorMessage(error));
+      if (request.current === token) {
+        setIsError(true);
+        setMessage(errorMessage(error));
+      }
     } finally {
       if (request.current === token) setBusy(false);
     }
   }
+
   function updateLogo(patch: Partial<LogoOptions>) {
     if (design.logo) setLogo({ ...design.logo, ...patch });
   }
+
   return (
-    <section className="panel">
-      <h2>Logo</h2>
-      <label
-        className="drop-zone"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          void upload(event.dataTransfer.files[0]);
-        }}
-      >
-        Choose an image or drop it here
-        <span>PNG, JPEG, WebP or SVG · up to 2 MB</span>
-        <input
-          aria-label="Upload logo"
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml"
-          disabled={busy}
-          onChange={(event) => {
-            void upload(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
-      </label>
-      <p className="status" role="status">
-        {message}
-      </p>
+    <div>
+      <FileDropZone
+        label="Upload logo"
+        buttonLabel="Choose an image or drop it here"
+        hint="PNG, JPEG, WebP or SVG · up to 2 MB"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        disabled={busy}
+        onFile={(file) => void upload(file)}
+      />
+      {message && (
+        <p
+          className={`status-line${isError ? ' status-line--error' : ''}`}
+          role="status"
+        >
+          {isError && <WarningIcon />}
+          <span>{message}</span>
+        </p>
+      )}
       {design.logo && (
-        <>
-          <label className="field">
-            Logo size · {Math.round(design.logo.size * 100)}%
+        <div className="logo-controls">
+          <label className="brand-field">
+            <span className="brand-field-label">
+              Logo size · {Math.round(design.logo.size * 100)}%
+            </span>
             <input
+              className="brand-range"
               type="range"
               min={10}
               max={30}
@@ -292,9 +391,12 @@ export function LogoPanel() {
               }
             />
           </label>
-          <label className="field">
-            Logo padding · {design.logo.padding}
+          <label className="brand-field">
+            <span className="brand-field-label">
+              Logo padding · {design.logo.padding}
+            </span>
             <input
+              className="brand-range"
               type="range"
               min={0}
               max={4}
@@ -305,72 +407,196 @@ export function LogoPanel() {
               }
             />
           </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              role="switch"
+          <div className="brand-field">
+            <Switch
+              label="Clear modules behind logo"
               checked={design.logo.clearModules}
-              onChange={(event) =>
-                updateLogo({ clearModules: event.target.checked })
-              }
+              onChange={(clearModules) => updateLogo({ clearModules })}
             />
-            Clear modules behind logo
-          </label>
+          </div>
           <button
             type="button"
+            className="btn-secondary"
             onClick={() => {
               request.current++;
               setBusy(false);
+              setIsError(false);
               setLogo(null);
               setMessage('Logo removed.');
             }}
           >
             Remove logo
           </button>
-        </>
+        </div>
       )}
-    </section>
+    </div>
   );
 }
+
 export function AdvancedPanel() {
-  const { design, setDesign, resetDesign } = useAppStore();
+  const { design, previousDesign, setDesign, resetDesign, undoResetDesign } =
+    useAppStore();
+  const [restored, setRestored] = useState(false);
+
   return (
-    <section className="panel">
-      <h2>Advanced</h2>
-      <label className="field">
-        Error correction
-        <select
-          value={design.errorCorrection}
-          onChange={(event) =>
-            setDesign({
-              ...design,
-              errorCorrection: event.target
-                .value as QrDesign['errorCorrection'],
-            })
-          }
-        >
-          <option value="L">L · 7% recovery</option>
-          <option value="M">M · 15% recovery</option>
-          <option value="Q">Q · 25% recovery</option>
-          <option value="H">H · 30% recovery</option>
-        </select>
+    <div>
+      <label className="brand-field">
+        <span className="brand-field-label">Error correction</span>
+        <span className="select-wrap">
+          <select
+            className="brand-select"
+            value={design.errorCorrection}
+            onChange={(event) => {
+              setRestored(false);
+              setDesign({
+                ...design,
+                errorCorrection: event.target
+                  .value as QrDesign['errorCorrection'],
+              });
+            }}
+          >
+            <option value="L">L · 7% recovery</option>
+            <option value="M">M · 15% recovery</option>
+            <option value="Q">Q · 25% recovery</option>
+            <option value="H">H · 30% recovery</option>
+          </select>
+          <ChevronDownIcon className="select-chevron" />
+        </span>
       </label>
-      <label className="field">
-        Quiet zone · {design.margin} modules
+      <label className="brand-field">
+        <span className="brand-field-label">
+          Quiet zone · {design.margin} modules
+        </span>
         <input
+          className="brand-range"
           type="range"
           min={0}
           max={10}
           step={1}
           value={design.margin}
-          onChange={(event) =>
-            setDesign({ ...design, margin: Number(event.target.value) })
-          }
+          onChange={(event) => {
+            setRestored(false);
+            setDesign({ ...design, margin: Number(event.target.value) });
+          }}
         />
       </label>
-      <button type="button" onClick={resetDesign}>
+      <button
+        type="button"
+        className="btn-danger-outline"
+        onClick={() => {
+          setRestored(false);
+          resetDesign();
+        }}
+      >
         Reset design
       </button>
-    </section>
+      {previousDesign && (
+        <div className="undo-bar" role="status">
+          <span>Design reset.</span>
+          <button
+            type="button"
+            className="btn-text"
+            onClick={() => {
+              undoResetDesign();
+              setRestored(true);
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
+      {!previousDesign && restored && (
+        <p className="status-line" role="status">
+          Design restored.
+        </p>
+      )}
+    </div>
+  );
+}
+
+type DesignRowId = 'colours' | 'shapes' | 'logo' | 'advanced';
+
+export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
+  const design = useAppStore((state) => state.design);
+  const baseId = useId();
+  const [userOverrides, setUserOverrides] = useState<
+    Partial<Record<DesignRowId, boolean>>
+  >({});
+
+  const isOpen = (id: DesignRowId): boolean =>
+    userOverrides[id] ?? (isDesktop && id === 'colours');
+
+  const toggle = (id: DesignRowId) =>
+    setUserOverrides((current) => ({
+      ...current,
+      [id]: !(current[id] ?? (isDesktop && id === 'colours')),
+    }));
+
+  const compact = !isDesktop;
+  const rows: {
+    id: DesignRowId;
+    title: string;
+    summary: string;
+    content: ReactNode;
+  }[] = [
+    {
+      id: 'colours',
+      title: 'Colours',
+      summary: coloursSummary(design, compact),
+      content: <ColorsPanel />,
+    },
+    {
+      id: 'shapes',
+      title: 'Shapes',
+      summary: shapesSummary(design, compact),
+      content: <ShapesPanel />,
+    },
+    {
+      id: 'logo',
+      title: 'Logo',
+      summary: logoSummary(design),
+      content: <LogoPanel />,
+    },
+    {
+      id: 'advanced',
+      title: 'Advanced',
+      summary: advancedSummary(design, compact),
+      content: <AdvancedPanel />,
+    },
+  ];
+
+  const firstOpenOnDesktop = isDesktop && isOpen('colours');
+
+  return (
+    <div
+      className={`design-rows${firstOpenOnDesktop ? ' design-rows--first-open' : ''}`}
+    >
+      {rows.map((row) => {
+        const open = isOpen(row.id);
+        const panelId = `${baseId}-${row.id}`;
+        return (
+          <section className="design-row" key={row.id}>
+            <button
+              type="button"
+              className="design-row-trigger"
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => toggle(row.id)}
+            >
+              <span className="design-row-title">{row.title}</span>
+              <span className="design-row-value">{open ? '' : row.summary}</span>
+              <span className="design-row-icon" aria-hidden="true">
+                {open ? <MinusIcon /> : <PlusIcon />}
+              </span>
+            </button>
+            {open && (
+              <div id={panelId} className="design-row-body">
+                {row.content}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }

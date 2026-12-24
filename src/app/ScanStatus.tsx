@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CheckIcon, WarningIcon } from '../components/Icons';
 import { previewScanSize } from '../core/export/scan-analysis';
 import type { ScanResult } from '../core/types';
 import { errorMessage } from './store';
@@ -49,28 +50,64 @@ export function ScanStatus({
       clearTimeout(timer);
     };
   }, [svg, expected, size]);
+
   const result =
     checked?.svg === svg &&
     checked.expected === expected &&
     checked.size === size
       ? checked.result
       : null;
+
+  const isOk = Boolean(
+    result && result.matches && result.decodable && !result.warnings.length,
+  );
+  const state = !svg ? 'idle' : !result ? 'checking' : isOk ? 'ok' : 'warn';
+
+  if (state === 'idle') {
+    return (
+      <div className="scan-status" data-scan-state="idle">
+        <p className="sr-only" role="status">
+          Enter valid content to check scanning.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="scan-status">
-      <p role="status">
-        {svg && (checksPngSize ? `${size} px PNG scan · ` : 'Preview scan · ')}
+    <div className="scan-status" data-scan-state={state}>
+      <p
+        role="status"
+        className={`scan-status-row${state === 'warn' ? ' scan-status-row--warn' : ''}`}
+      >
+        {state === 'ok' && (
+          <CheckIcon className="scan-status-icon" data-scan-icon="check" />
+        )}
+        {state === 'warn' && (
+          <WarningIcon className="scan-status-icon" data-scan-icon="warning" />
+        )}
+        {state === 'checking' && (
+          <span
+            className="scan-status-dot"
+            data-scan-icon="checking"
+            aria-hidden="true"
+          />
+        )}
+        <span className="sr-only">
+          {checksPngSize ? `${size} px PNG scan · ` : 'Preview scan · '}
+        </span>
         <span>
-          {!svg
-            ? 'Enter valid content to check scanning.'
-            : !result
-              ? 'Checking scan…'
-              : result.matches && result.decodable && !result.warnings.length
-                ? 'Scannable'
-                : `May not scan${result.warnings[0] ? ` · ${result.warnings[0]}` : ''}`}
+          {state === 'checking'
+            ? 'Checking scan…'
+            : state === 'ok'
+              ? 'Scannable'
+              : 'May not scan'}
         </span>
       </p>
+      {state === 'warn' && result?.warnings[0] && (
+        <p className="scan-status-note">{result.warnings[0]}</p>
+      )}
       {!!result?.warnings.length && (
-        <details>
+        <details className="scan-status-details">
           <summary
             onKeyDown={(event) => {
               if (event.key === 'Escape') {

@@ -1,0 +1,265 @@
+import { readFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
+import jsQR from 'jsqr';
+import { expect, test, type Page } from '@playwright/test';
+
+async function decodeImageBytes(
+  page: Page,
+  mimeType: 'image/png' | 'image/svg+xml',
+  bytes: Buffer,
+): Promise<string | null> {
+  const result = await page.evaluate(
+    async ({ mime, base64 }) => {
+      const url = `data:${mime};base64,${base64}`;
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error('Unable to load image'));
+        image.src = url;
+      });
+      const width = image.naturalWidth || 512;
+      const height = image.naturalHeight || 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      return {
+        data: Array.from(context.getImageData(0, 0, width, height).data),
+        width,
+        height,
+      };
+    },
+    { mime: mimeType, base64: bytes.toString('base64') },
+  );
+  return (
+    jsQR(new Uint8ClampedArray(result.data), result.width, result.height)
+      ?.data ?? null
+  );
+}
+
+test('downloads decodable PNG and SVG with a dark design and a logo', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  const content = 'https://qr.enesoglu.com/dark-logo-test';
+  await page.getByLabel('Text or URL').fill(content);
+  await page.getByLabel('Code', { exact: true }).fill('#153b65');
+  await page.getByRole('button', { name: /Logo/ }).click();
+  await page.getByLabel('Upload logo').setInputFiles({
+    name: 'mark.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#d61f34"/></svg>',
+    ),
+  });
+  await expect(
+    page.getByText('Error correction raised to H for the logo.'),
+  ).toBeVisible();
+  await expect(page.getByText('Scannable', { exact: true })).toBeVisible();
+
+  const pngDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PNG' }).click();
+  const pngBytes = await readFile((await (await pngDownload).path())!);
+  expect(await decodeImageBytes(page, 'image/png', pngBytes)).toBe(content);
+
+  await page.getByRole('radio', { name: 'SVG', exact: true }).check();
+  const svgDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download SVG' }).click();
+  const svgBytes = await readFile((await (await svgDownload).path())!);
+  expect(svgBytes.toString('utf8')).toContain('<image');
+  expect(await decodeImageBytes(page, 'image/svg+xml', svgBytes)).toBe(content);
+});
+
+test('loads designs saved in the format written by main', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'qr-enesoglu-com:v1',
+      JSON.stringify({
+        state: {
+          design: {
+            errorCorrection: 'Q',
+            margin: 6,
+            body: {
+              shape: 'rounded',
+              fill: { type: 'solid', color: '#115e59' },
+            },
+            cornerFrame: { shape: 'circle', color: '#112233' },
+            cornerDot: { shape: 'circle', color: '#112233' },
+            background: { color: '#fafafa', transparent: false },
+            logo: null,
+          },
+          exportOptions: { format: 'svg', sizePx: 2048 },
+          activeKind: 'wifi',
+        },
+        version: 1,
+      }),
+    );
+  });
+  await page.goto('/');
+  await expect(
+    page.getByRole('radio', { name: 'Wi-Fi', exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole('radio', { name: 'SVG', exact: true }),
+  ).toBeChecked();
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('#115e59');
+  await expect(page.getByRole('button', { name: /Shapes/ })).toContainText(
+    'Rounded body, circle corners',
+  );
+  await expect(page.getByRole('button', { name: /Advanced/ })).toContainText(
+    '25% error correction, 6 module margin',
+  );
+});
+
+test('keeps the QR code visible on phones while editing its look and prevents horizontal scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Colours/ }).click();
+  await page.getByRole('button', { name: /Shapes/ }).click();
+  await page.getByRole('button', { name: /Advanced/ }).click();
+  await page.getByRole('button', { name: 'Reset design' }).scrollIntoViewIfNeeded();
+  const preview = page.getByRole('img', { name: 'QR code preview' });
+  await expect(preview).toBeVisible();
+  const box = await preview.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
+  for (const width of [360, 390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+  }
+});
+
+test('covers closed design rows, icon+text scan status, undoable reset, and custom file drop zones', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // Rare settings start closed with their current values.
+  await expect(page.getByRole('button', { name: /Shapes/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(page.getByRole('button', { name: /Shapes/ })).toContainText(
+    'Square body, square corners',
+  );
+  await expect(page.getByRole('button', { name: /Logo/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(page.getByRole('button', { name: /Advanced/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+
+  // Scannable and May not scan differ by both icon and text.
+  await expect(page.getByText('Scannable', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-scan-icon="check"]')).toBeVisible();
+  await page.getByRole('button', { name: /Advanced/ }).click();
+  await page.getByLabel(/Quiet zone/).fill('0');
+  await expect(page.getByText('May not scan', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-scan-icon="warning"]')).toBeVisible();
+
+  // Reset design can be undone.
+  await page.getByLabel('Code', { exact: true }).fill('#153b65');
+  await page.getByRole('button', { name: 'Reset design' }).click();
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('#000000');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('#153b65');
+
+  // File drop area hides raw browser file input and toggles drag-over state.
+  await page.getByRole('button', { name: /Logo/ }).click();
+  const input = page.getByLabel('Upload logo');
+  await expect(input).toHaveClass(/sr-only/);
+  const dropZone = page.locator('.file-drop').first();
+  await dropZone.dispatchEvent('dragenter');
+  await expect(dropZone).toHaveAttribute('data-drag-over', 'true');
+  await dropZone.dispatchEvent('dragleave');
+  await expect(dropZone).toHaveAttribute('data-drag-over', 'false');
+});
+
+test('follows the device theme until toggled and keeps the QR code on white in dark theme', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const surfaceBg = await page
+    .locator('.preview-surface')
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(surfaceBg).toBe('rgb(255, 255, 255)');
+
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('keeps typed content strictly on the device with zero network requests', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Scannable', { exact: true })).toBeVisible();
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    const url = request.url();
+    if (!url.startsWith('data:') && !url.startsWith('blob:'))
+      requests.push(url);
+  });
+  await page.getByLabel('Text or URL').fill('secret-local-only-payload');
+  await page.getByLabel('Code', { exact: true }).fill('#153b65');
+  await page.getByRole('radio', { name: 'SVG', exact: true }).check();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download SVG' }).click();
+  await download;
+  expect(requests).toEqual([]);
+});
+
+test('exports a bulk ZIP with one bad row listed in errors.txt and supports progress and cancel', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Bulk', exact: true }).check();
+  await page.getByRole('button', { name: /PNG, 1024 px/ }).click();
+  await page.getByRole('radio', { name: 'SVG', exact: true }).check();
+  const tooLong = 'x'.repeat(5000);
+  await page
+    .getByRole('textbox')
+    .fill(`https://enesoglu.com/one\n${tooLong}\nhttps://enesoglu.com/three`);
+  await expect(page.getByText('3 codes, 0 errors')).toBeVisible();
+
+  const zipEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Generate ZIP' }).click();
+  const download = await zipEvent;
+  const files = unzipSync(await readFile((await download.path())!));
+  expect(Object.keys(files).sort()).toEqual([
+    '01.svg',
+    '03.svg',
+    'errors.txt',
+  ]);
+  expect(new TextDecoder().decode(files['errors.txt'])).toContain('Line 2');
+
+  await page.getByRole('radio', { name: 'PNG', exact: true }).check();
+  await page
+    .getByRole('textbox')
+    .fill(
+      Array.from({ length: 400 }, (_, index) => `https://example.org/${index}`).join('\n'),
+    );
+  await expect(page.getByText('400 codes, 0 errors')).toBeVisible();
+  await page.getByRole('button', { name: 'Generate ZIP' }).click();
+  await expect(page.getByText('Generating codes')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(
+    page.getByText('Generation cancelled.', { exact: true }),
+  ).toBeVisible();
+});

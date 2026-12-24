@@ -20,13 +20,13 @@ it('keeps custom PNG sizes editable after remounting, even at a preset size', ()
 
   render(<ExportOptions />);
   expect(
-    screen.getByRole<HTMLSelectElement>('combobox', { name: 'PNG size' }).value,
+    screen.getByRole<HTMLSelectElement>('combobox', { name: 'Size' }).value,
   ).toBe('custom');
   expect(
     screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Size in pixels' })
       .value,
   ).toBe('1024');
-  fireEvent.change(screen.getByRole('combobox', { name: 'PNG size' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Size' }), {
     target: { value: '1024' },
   });
   expect(screen.queryByRole('spinbutton')).toBeNull();

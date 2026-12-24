@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
+import { RadioGroup, Switch } from '../components/Controls';
+import { ChevronDownIcon, WarningIcon } from '../components/Icons';
 import { validatePayload } from '../core/payloads';
+import type { Payload, PayloadKind } from '../core/types';
 import { kindLabels, kinds, useAppStore } from './store';
-import { RadioGroup } from '../components/Controls';
 
 const labels: Record<string, string> = {
   text: 'Text or URL',
@@ -22,6 +24,15 @@ const labels: Record<string, string> = {
   number: 'Phone number',
   message: 'Message',
 };
+
+const placeholders: Record<string, string> = {
+  text: 'enesoglu.com',
+  ssid: 'Home-5G',
+  firstName: 'First name',
+  to: 'name@example.com',
+  number: '+90 555 000 00 00',
+};
+
 const autocomplete: Record<string, string> = {
   firstName: 'given-name',
   lastName: 'family-name',
@@ -34,8 +45,26 @@ const autocomplete: Record<string, string> = {
   website: 'url',
   address: 'street-address',
 };
-export function ContentPanel() {
-  const { activeKind, payloads, setKind, updatePayload } = useAppStore();
+
+const primaryFieldByKind: Record<PayloadKind, string> = {
+  text: 'text',
+  wifi: 'ssid',
+  contact: 'firstName',
+  email: 'to',
+  phone: 'number',
+  sms: 'number',
+};
+
+function fieldType(field: string): string {
+  if (field === 'password') return 'password';
+  if (field === 'email' || field === 'to') return 'email';
+  if (field === 'number' || field === 'phone') return 'tel';
+  if (field === 'website') return 'url';
+  return 'text';
+}
+
+export function useContentValidation() {
+  const { activeKind, payloads } = useAppStore();
   const payload = payloads[activeKind];
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   let issues: { field: string; message: string }[] = [];
@@ -44,106 +73,224 @@ export function ContentPanel() {
   } catch {
     /* Encoding status explains unavailable core features. */
   }
+  const touch = (id: string) =>
+    setTouched((current) => (current[id] ? current : { ...current, [id]: true }));
+  const errorFor = (field: string) => {
+    const id = `content-${activeKind}-${field}`;
+    return touched[id]
+      ? issues.find((issue) => issue.field === field)?.message
+      : undefined;
+  };
+  return { payload, activeKind, touch, errorFor };
+}
+
+function primaryFieldValue(payload: Payload): string {
+  switch (payload.kind) {
+    case 'text':
+      return payload.text;
+    case 'wifi':
+      return payload.ssid;
+    case 'contact':
+      return payload.firstName;
+    case 'email':
+      return payload.to;
+    case 'phone':
+    case 'sms':
+      return payload.number;
+  }
+}
+
+export function ContentHero({
+  touch,
+  errorFor,
+}: {
+  touch: (id: string) => void;
+  errorFor: (field: string) => string | undefined;
+}) {
+  const { activeKind, payloads, setKind, updatePayload } = useAppStore();
+  const payload = payloads[activeKind];
+  const primaryField = primaryFieldByKind[activeKind];
+  const id = `content-${activeKind}-${primaryField}`;
+  const value = primaryFieldValue(payload);
+  const error = errorFor(primaryField);
+
   return (
-    <section className="panel">
-      <h2>Content</h2>
-      <RadioGroup
-        label="Content type"
-        value={kindLabels[activeKind]}
-        options={kinds.map((kind) => kindLabels[kind])}
-        onChange={(label) => {
-          const kind = kinds.find((kind) => kindLabels[kind] === label);
-          if (kind) setKind(kind);
-        }}
-      />
-      <div className="fields">
-        {Object.entries(payload)
-          .filter(([field]) => field !== 'kind')
-          .map(([field, value]) => {
-            const id = `content-${activeKind}-${field}`;
-            const error = touched[id]
-              ? issues.find((issue) => issue.field === field)?.message
-              : undefined;
-            if (field === 'hidden')
-              return (
-                <label key={id} className="check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(value)}
-                    onChange={(event) =>
-                      updatePayload(field, event.target.checked)
-                    }
-                  />
-                  Hidden network
-                </label>
-              );
-            if (field === 'encryption')
-              return (
-                <label className="field" key={id}>
-                  Security
-                  <select
-                    value={String(value)}
-                    onChange={(event) =>
-                      updatePayload(field, event.target.value)
-                    }
-                  >
-                    <option value="WPA">WPA / WPA2 / WPA3</option>
-                    <option value="WEP">WEP</option>
-                    <option value="nopass">No password</option>
-                  </select>
-                </label>
-              );
-            const shared = {
-              id,
-              value: String(value),
-              onChange: (
-                event: React.ChangeEvent<
-                  HTMLInputElement | HTMLTextAreaElement
-                >,
-              ) => updatePayload(field, event.target.value),
-              onBlur: () =>
-                setTouched((current) => ({ ...current, [id]: true })),
-              'aria-invalid': !!error,
-              'aria-describedby': error ? `${id}-error` : undefined,
-              autoComplete: autocomplete[field] ?? 'off',
-            };
-            return (
-              <div className="field" key={id}>
-                <label htmlFor={id}>{labels[field] ?? field}</label>
-                {['text', 'body', 'message', 'note', 'address'].includes(
-                  field,
-                ) ? (
-                  <textarea {...shared} rows={field === 'text' ? 4 : 2} />
-                ) : (
-                  <input
-                    {...shared}
-                    type={
-                      field === 'password'
-                        ? 'password'
-                        : ['email', 'to'].includes(field)
-                          ? 'email'
-                          : ['number', 'phone'].includes(field)
-                            ? 'tel'
-                            : field === 'website'
-                              ? 'url'
-                              : 'text'
-                    }
-                    disabled={
-                      field === 'password' &&
-                      payload.kind === 'wifi' &&
-                      payload.encryption === 'nopass'
-                    }
-                  />
-                )}
-                {error && (
-                  <small id={`${id}-error`} role="status">
-                    {error}
-                  </small>
-                )}
-              </div>
-            );
-          })}
+    <section className="content-hero" aria-label="QR content">
+      <label className="hero-eyebrow" htmlFor={id}>
+        {labels[primaryField] ?? primaryField}
+      </label>
+      {primaryField === 'text' ? (
+        <div
+          className="headline-grow"
+          data-replicated-value={value || placeholders.text}
+        >
+          <textarea
+            id={id}
+            className="headline-input"
+            rows={1}
+            value={value}
+            placeholder={placeholders.text}
+            autoComplete="off"
+            aria-invalid={!!error}
+            aria-describedby={error ? `${id}-error` : undefined}
+            onChange={(event) => updatePayload(primaryField, event.target.value)}
+            onBlur={() => touch(id)}
+          />
+        </div>
+      ) : (
+        <input
+          id={id}
+          className="headline-input"
+          type={fieldType(primaryField)}
+          value={value}
+          placeholder={placeholders[primaryField]}
+          autoComplete={autocomplete[primaryField] ?? 'off'}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(event) => updatePayload(primaryField, event.target.value)}
+          onBlur={() => touch(id)}
+        />
+      )}
+      {error && (
+        <p className="field-error" id={`${id}-error`} role="status">
+          <WarningIcon />
+          <span>{error}</span>
+        </p>
+      )}
+      <div className="kind-tabs-wrap">
+        <RadioGroup
+          label="Content type"
+          scrollable
+          value={kindLabels[activeKind]}
+          options={kinds.map((kind) => kindLabels[kind])}
+          onChange={(label) => {
+            const kind = kinds.find((item) => kindLabels[item] === label);
+            if (kind) setKind(kind);
+          }}
+        />
       </div>
+    </section>
+  );
+}
+
+export function ContentSecondaryFields({
+  touch,
+  errorFor,
+}: {
+  touch: (id: string) => void;
+  errorFor: (field: string) => string | undefined;
+}) {
+  const { activeKind, payloads, updatePayload } = useAppStore();
+  const payload = payloads[activeKind];
+  const primaryField = primaryFieldByKind[activeKind];
+  const entries = Object.entries(payload).filter(
+    ([field]) => field !== 'kind' && field !== primaryField,
+  );
+  if (!entries.length) return null;
+
+  function renderField(field: string, value: string | boolean) {
+    const id = `content-${activeKind}-${field}`;
+    const error = errorFor(field);
+    if (field === 'hidden') {
+      return (
+        <div className="brand-field" key={id}>
+          <Switch
+            label="Hidden network"
+            checked={Boolean(value)}
+            onChange={(checked) => updatePayload(field, checked)}
+          />
+        </div>
+      );
+    }
+    if (field === 'encryption') {
+      return (
+        <label className="brand-field" key={id}>
+          <span className="brand-field-label">Security</span>
+          <span className="select-wrap">
+            <select
+              className="brand-select"
+              value={String(value)}
+              onChange={(event) => updatePayload(field, event.target.value)}
+            >
+              <option value="WPA">WPA / WPA2 / WPA3</option>
+              <option value="WEP">WEP</option>
+              <option value="nopass">No password</option>
+            </select>
+            <ChevronDownIcon className="select-chevron" />
+          </span>
+        </label>
+      );
+    }
+    const shared = {
+      id,
+      value: String(value),
+      onChange: (
+        event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+      ) => updatePayload(field, event.target.value),
+      onBlur: () => touch(id),
+      'aria-invalid': !!error,
+      'aria-describedby': error ? `${id}-error` : undefined,
+      autoComplete: autocomplete[field] ?? 'off',
+    };
+    const isMultiline = ['body', 'message', 'note', 'address'].includes(field);
+    return (
+      <div className="brand-field" key={id}>
+        <label className="brand-field-label" htmlFor={id}>
+          {labels[field] ?? field}
+        </label>
+        {isMultiline ? (
+          <textarea
+            {...shared}
+            className="brand-textarea"
+            rows={field === 'body' || field === 'message' ? 3 : 2}
+          />
+        ) : (
+          <input
+            {...shared}
+            className="brand-input"
+            type={fieldType(field)}
+            disabled={
+              field === 'password' &&
+              payload.kind === 'wifi' &&
+              payload.encryption === 'nopass'
+            }
+          />
+        )}
+        {error && (
+          <p className="field-error" id={`${id}-error`} role="status">
+            <WarningIcon />
+            <span>{error}</span>
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (payload.kind === 'contact') {
+    return (
+      <section className="secondary-fields" aria-label="Contact details">
+        {renderField('lastName', payload.lastName)}
+        <div className="fields-two">
+          {renderField('organization', payload.organization)}
+          {renderField('title', payload.title)}
+        </div>
+        <div className="fields-two">
+          {renderField('phone', payload.phone)}
+          {renderField('email', payload.email)}
+        </div>
+        {renderField('website', payload.website)}
+        {renderField('address', payload.address)}
+        {renderField('note', payload.note)}
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className="secondary-fields"
+      aria-label={`${kindLabels[activeKind]} details`}
+    >
+      {entries.map(([field, value]) => renderField(field, value))}
     </section>
   );
 }

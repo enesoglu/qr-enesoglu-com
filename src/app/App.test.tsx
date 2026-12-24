@@ -6,17 +6,18 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { App } from './App';
-import { defaultDesign, useAppStore } from './store';
 import { createEmptyPayload } from '../core/payloads';
-import { downloadFilename } from './PreviewCard';
+import { App } from './App';
 import { readLogo } from './DesignPanels';
+import { downloadFilename } from './PreviewCard';
+import { defaultDesign, useAppStore } from './store';
 
 beforeEach(() => {
   useAppStore.setState({
     activeKind: 'text',
     mode: 'Single',
     design: defaultDesign(),
+    previousDesign: null,
     exportOptions: { format: 'png', sizePx: 1024 },
     payloads: {
       text: { kind: 'text', text: 'https://example.com' },
@@ -44,7 +45,7 @@ it('keeps separate drafts when switching content kinds', () => {
     target: { value: 'Home network' },
   });
   fireEvent.click(screen.getByRole('radio', { name: 'Text' }));
-  expect(screen.getByLabelText<HTMLInputElement>('Text or URL').value).toBe(
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Text or URL').value).toBe(
     'My draft',
   );
   fireEvent.click(screen.getByRole('radio', { name: 'Wi-Fi' }));
@@ -52,6 +53,7 @@ it('keeps separate drafts when switching content kinds', () => {
     'Home network',
   );
 });
+
 it('shows field validation only after touch and safely updates the preview', async () => {
   render(<App />);
   const initial = screen.getByRole('img').getAttribute('src');
@@ -71,13 +73,14 @@ it('shows field validation only after touch and safely updates the preview', asy
       .hasAttribute('disabled'),
   ).toBe(true);
 });
+
 it('updates transparency and rejects malformed color text without changing the design', () => {
   render(<App />);
   fireEvent.click(
     screen.getByRole('switch', { name: 'Transparent background' }),
   );
   expect(useAppStore.getState().design.background.transparent).toBe(true);
-  fireEvent.change(screen.getByLabelText('Background color'), {
+  fireEvent.change(screen.getByLabelText('Background'), {
     target: { value: '#zzzzzz' },
   });
   expect(useAppStore.getState().design.background.color).toBe('#ffffff');
@@ -85,7 +88,33 @@ it('updates transparency and rejects malformed color text without changing the d
     screen.getByText('Use a six-digit hex color, such as #112233.'),
   ).toBeTruthy();
 });
-it('loads a logo locally, computes its aspect ratio and raises ECC', async () => {
+
+it('keeps rare settings closed with their current values and updates summaries after edits', () => {
+  render(<App />);
+  const shapesTrigger = screen.getByRole('button', { name: /Shapes/ });
+  const logoTrigger = screen.getByRole('button', { name: /Logo/ });
+  const advancedTrigger = screen.getByRole('button', { name: /Advanced/ });
+
+  expect(shapesTrigger.getAttribute('aria-expanded')).toBe('false');
+  expect(shapesTrigger.textContent).toContain('Square body, square corners');
+  expect(logoTrigger.getAttribute('aria-expanded')).toBe('false');
+  expect(logoTrigger.textContent).toContain('None');
+  expect(advancedTrigger.getAttribute('aria-expanded')).toBe('false');
+  expect(advancedTrigger.textContent).toContain(
+    '15% error correction, 4 module margin',
+  );
+
+  fireEvent.click(shapesTrigger);
+  expect(shapesTrigger.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(
+    screen.getByRole('group', { name: 'Body' }).querySelectorAll('input')[1],
+  );
+  fireEvent.click(shapesTrigger);
+  expect(shapesTrigger.getAttribute('aria-expanded')).toBe('false');
+  expect(shapesTrigger.textContent).toContain('Rounded body, square corners');
+});
+
+it('loads a logo locally, shows drag-over feedback without a raw file input, and raises ECC', async () => {
   class LoadedImage {
     naturalWidth = 200;
     naturalHeight = 100;
@@ -96,7 +125,17 @@ it('loads a logo locally, computes its aspect ratio and raises ECC', async () =>
   }
   vi.stubGlobal('Image', LoadedImage);
   render(<App />);
-  fireEvent.change(screen.getByLabelText('Upload logo'), {
+  fireEvent.click(screen.getByRole('button', { name: /Logo/ }));
+  const input = screen.getByLabelText('Upload logo');
+  expect(input.className).toContain('sr-only');
+  const dropZone = input.closest('.file-drop')!;
+  expect(dropZone.getAttribute('data-drag-over')).toBe('false');
+  fireEvent.dragEnter(dropZone);
+  expect(dropZone.getAttribute('data-drag-over')).toBe('true');
+  fireEvent.dragLeave(dropZone);
+  expect(dropZone.getAttribute('data-drag-over')).toBe('false');
+
+  fireEvent.change(input, {
     target: { files: [new File(['image'], 'logo.png', { type: 'image/png' })] },
   });
   await waitFor(() =>
@@ -112,6 +151,31 @@ it('loads a logo locally, computes its aspect ratio and raises ECC', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
   expect(useAppStore.getState().design.logo).toBeNull();
 });
+
+it('allows undoing Reset design', () => {
+  render(<App />);
+  fireEvent.change(screen.getByLabelText('Code'), {
+    target: { value: '#153b65' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Advanced/ }));
+  fireEvent.change(screen.getByLabelText(/Quiet zone/), {
+    target: { value: '7' },
+  });
+  expect(useAppStore.getState().design.margin).toBe(7);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reset design' }));
+  expect(useAppStore.getState().design).toEqual(defaultDesign());
+  expect(screen.getByText('Design reset.')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(useAppStore.getState().design.margin).toBe(7);
+  expect(useAppStore.getState().design.body.fill).toEqual({
+    type: 'solid',
+    color: '#153b65',
+  });
+  expect(screen.getByText('Design restored.')).toBeTruthy();
+});
+
 it('rejects unsupported and oversized logo files', async () => {
   await expect(
     readLogo(new File(['text'], 'logo.txt', { type: 'text/plain' })),
@@ -124,6 +188,7 @@ it('rejects unsupported and oversized logo files', async () => {
     ),
   ).rejects.toThrow('smaller than 2 MB');
 });
+
 it('downloads an SVG with the content kind, timestamp and extension', async () => {
   const create = vi.fn(() => 'blob:download');
   Object.defineProperty(URL, 'createObjectURL', {
@@ -138,7 +203,7 @@ it('downloads an SVG with the content kind, timestamp and extension', async () =
     .spyOn(HTMLAnchorElement.prototype, 'click')
     .mockImplementation(() => {});
   render(<App />);
-  fireEvent.click(screen.getByRole('radio', { name: 'svg' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'SVG' }));
   fireEvent.click(screen.getByRole('button', { name: 'Download SVG' }));
   await waitFor(() => expect(click).toHaveBeenCalledOnce());
   const anchor = click.mock.instances[0];
@@ -150,6 +215,7 @@ it('downloads an SVG with the content kind, timestamp and extension', async () =
     'qr-wifi-20260102-030405.png',
   );
 });
+
 it('opens bulk tools and returns to the single editor', async () => {
   render(<App />);
   fireEvent.click(screen.getByRole('radio', { name: 'Bulk' }));

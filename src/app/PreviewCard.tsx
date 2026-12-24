@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ScanStatus } from './ScanStatus';
+import { LockIcon, QrPlaceholderIcon } from '../components/Icons';
 import { svgToPngBlob } from '../core/export/png';
+import type { Payload } from '../core/types';
 import { ExportOptions, validPngSize } from './ExportOptions';
+import { ScanStatus } from './ScanStatus';
 import {
   encodedData,
   errorMessage,
@@ -18,7 +20,31 @@ export function downloadFilename(
   const pad = (value: number) => String(value).padStart(2, '0');
   return `qr-${kind}-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.${format}`;
 }
-export function PreviewCard() {
+
+export function emptyPreviewState(
+  payload: Payload,
+  fallbackError: string,
+): { icon: 'lock' | 'qr'; message: string } {
+  if (
+    payload.kind === 'wifi' &&
+    payload.encryption !== 'nopass' &&
+    !payload.password
+  ) {
+    return { icon: 'lock', message: 'Add the password to see the code.' };
+  }
+  if (payload.kind === 'wifi' && !payload.ssid.trim()) {
+    return { icon: 'qr', message: 'Add a network name to see the code.' };
+  }
+  if (payload.kind === 'text') {
+    return { icon: 'qr', message: 'Enter text or a URL to see the code.' };
+  }
+  return {
+    icon: 'qr',
+    message: fallbackError || 'Complete the fields to see the code.',
+  };
+}
+
+export function useQrPreview() {
   const state = useAppStore();
   const { payloads, activeKind, design, exportOptions } = state;
   const [rendered, setRendered] = useState(() => ({
@@ -29,6 +55,7 @@ export function PreviewCard() {
   }));
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     const timer = setTimeout(
       () =>
@@ -42,6 +69,7 @@ export function PreviewCard() {
     );
     return () => clearTimeout(timer);
   }, [payloads, activeKind, design]);
+
   const pending =
     rendered.payloads !== payloads ||
     rendered.activeKind !== activeKind ||
@@ -55,6 +83,9 @@ export function PreviewCard() {
   const canCopy =
     typeof ClipboardItem !== 'undefined' &&
     typeof navigator.clipboard?.write === 'function';
+  const expected = encodedData({ payloads, activeKind }).data;
+  const emptyState = emptyPreviewState(payloads[activeKind], rendered.error);
+
   async function exportImage(copy = false) {
     if (!ready) return;
     setBusy(true);
@@ -89,62 +120,138 @@ export function PreviewCard() {
       setBusy(false);
     }
   }
-  return (
-    <aside className="preview-card" aria-label="QR preview and download">
-      <div className="preview-heading">
-        <h2>Preview</h2>
-        <span>{kindLabels[activeKind]}</span>
-      </div>
+
+  return {
+    rendered,
+    pending,
+    validSize,
+    ready,
+    canCopy,
+    message,
+    expected,
+    emptyState,
+    design,
+    exportOptions,
+    exportImage,
+  };
+}
+
+export function PreviewSurface({
+  svg,
+  kindLabel,
+  transparent,
+  pending,
+  emptyIcon,
+}: {
+  svg: string;
+  kindLabel: string;
+  transparent: boolean;
+  pending: boolean;
+  emptyIcon: 'lock' | 'qr';
+}) {
+  if (!svg) {
+    return (
       <div
-        className={`preview-image ${design.background.transparent ? 'checkerboard' : ''}`}
+        className="preview-surface preview-surface--empty"
         aria-busy={pending}
       >
-        {rendered.svg ? (
-          <img
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(rendered.svg)}`}
-            width="320"
-            height="320"
-            alt={`QR code preview for ${kindLabels[rendered.activeKind]}`}
-          />
+        {emptyIcon === 'lock' ? (
+          <LockIcon className="empty-preview-icon" />
         ) : (
-          <p>{rendered.error || 'Enter text to generate a QR code.'}</p>
+          <QrPlaceholderIcon className="empty-preview-icon" />
         )}
       </div>
-      <ScanStatus
-        svg={pending ? '' : rendered.svg}
-        expected={encodedData({ payloads, activeKind }).data}
-        pngSize={
-          exportOptions.format === 'png' && validSize
-            ? exportOptions.sizePx
-            : undefined
-        }
+    );
+  }
+  return (
+    <div
+      className={`preview-surface${transparent ? ' preview-surface--checker' : ''}`}
+      aria-busy={pending}
+    >
+      <img
+        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+        width="320"
+        height="320"
+        alt={`QR code preview for ${kindLabel}`}
       />
-      <div className="export-controls">
-        <ExportOptions />
-        <button
-          className="primary"
-          disabled={!ready}
-          onClick={() => void exportImage()}
+    </div>
+  );
+}
+
+export function PreviewCard() {
+  const {
+    rendered,
+    pending,
+    validSize,
+    ready,
+    canCopy,
+    message,
+    expected,
+    emptyState,
+    design,
+    exportOptions,
+    exportImage,
+  } = useQrPreview();
+
+  return (
+    <aside className="preview-pane" aria-label="QR preview and download">
+      <div className="preview-main">
+        <PreviewSurface
+          svg={rendered.svg}
+          kindLabel={kindLabels[rendered.activeKind]}
+          transparent={design.background.transparent}
+          pending={pending}
+          emptyIcon={emptyState.icon}
+        />
+        <div
+          className={`preview-actions${canCopy ? '' : ' preview-actions--single'}`}
         >
-          Download {exportOptions.format.toUpperCase()}
-        </button>
-        {canCopy && (
           <button
-            disabled={!ready || !validSize}
-            onClick={() => void exportImage(true)}
+            type="button"
+            className="btn-primary"
+            disabled={!ready}
+            onClick={() => void exportImage()}
           >
-            Copy image
+            Download {exportOptions.format.toUpperCase()}
           </button>
-        )}
+          {canCopy && (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={!ready || !validSize}
+              onClick={() => void exportImage(true)}
+            >
+              Copy image
+            </button>
+          )}
+        </div>
         {!canCopy && (
-          <p className="status">
+          <p className="status-line">
             Image copying is unavailable in this browser. Download the image
             instead.
           </p>
         )}
-        <p className="status" role="status">
-          {message}
-        </p>
+        {message && (
+          <p className="status-line" role="status">
+            {message}
+          </p>
+        )}
+      </div>
+      <div className="preview-sidebar">
+        {!rendered.svg ? (
+          <p className="empty-preview-text">{emptyState.message}</p>
+        ) : (
+          <ScanStatus
+            svg={pending ? '' : rendered.svg}
+            expected={expected}
+            pngSize={
+              exportOptions.format === 'png' && validSize
+                ? exportOptions.sizePx
+                : undefined
+            }
+          />
+        )}
+        <ExportOptions />
       </div>
     </aside>
   );
