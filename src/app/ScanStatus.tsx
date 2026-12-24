@@ -89,22 +89,26 @@ function ScanRow({
   state,
   checksPngSize,
   size,
+  idleMessage,
 }: {
   state: 'idle' | 'checking' | 'ok' | 'warn';
   checksPngSize: boolean;
   size: number;
+  idleMessage?: string;
 }) {
   return (
     <p
       role="status"
       className={
         state === 'idle'
-          ? 'sr-only'
+          ? idleMessage
+            ? 'empty-preview-text'
+            : 'sr-only'
           : `scan-status-row${state === 'warn' ? ' scan-status-row--warn' : ''}`
       }
     >
       {state === 'idle' ? (
-        'Enter valid content to check scanning.'
+        (idleMessage ?? 'Enter valid content to check scanning.')
       ) : (
         <>
           {state === 'ok' && (
@@ -182,10 +186,12 @@ export function ScanStatus({
   svg,
   expected,
   pngSize,
+  idleMessage,
 }: {
   svg: string;
   expected: string;
   pngSize?: number;
+  idleMessage?: string;
 }) {
   const { state, result, checksPngSize, size } = useScanCheck(
     svg,
@@ -195,10 +201,15 @@ export function ScanStatus({
 
   return (
     <div
-      className={`scan-status${state === 'idle' ? ' sr-only' : ''}`}
+      className={`scan-status${state === 'idle' && !idleMessage ? ' sr-only' : ''}`}
       data-scan-state={state}
     >
-      <ScanRow state={state} checksPngSize={checksPngSize} size={size} />
+      <ScanRow
+        state={state}
+        checksPngSize={checksPngSize}
+        size={size}
+        idleMessage={idleMessage}
+      />
       {state === 'warn' && (!!result?.warnings.length || checksPngSize) && (
         <ScanWarnings
           warnings={result?.warnings ?? []}
@@ -214,18 +225,25 @@ export function ScanBadge({
   svg,
   expected,
   pngSize,
+  idleMessage,
 }: {
   svg: string;
   expected: string;
   pngSize?: number;
+  idleMessage?: string;
 }) {
   const { state, checksPngSize, size } = useScanCheck(svg, expected, pngSize);
   return (
     <div
-      className={`scan-status${state === 'idle' ? ' sr-only' : ''}`}
+      className={`scan-status${state === 'idle' && !idleMessage ? ' sr-only' : ''}`}
       data-scan-state={state}
     >
-      <ScanRow state={state} checksPngSize={checksPngSize} size={size} />
+      <ScanRow
+        state={state}
+        checksPngSize={checksPngSize}
+        size={size}
+        idleMessage={idleMessage}
+      />
     </div>
   );
 }

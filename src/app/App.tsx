@@ -105,13 +105,8 @@ function MobileSingleWorkspace({
                   ? exportOptions.sizePx
                   : undefined
               }
+              idleMessage={!rendered.svg ? emptyState.message : undefined}
             />
-            <p
-              className={rendered.svg ? 'sr-only' : 'empty-preview-text'}
-              role="status"
-            >
-              {rendered.svg ? '' : emptyState.message}
-            </p>
             {rendered.svg && (
               <>
                 <button
