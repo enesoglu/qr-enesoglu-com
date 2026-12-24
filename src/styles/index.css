@@ -1090,8 +1090,90 @@ a {
   border-bottom: 1px solid var(--color-line);
 }
 
-.logo-controls {
+/* Logo panel (empty drop zone above, added state below) */
+
+.logo-added {
   margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.logo-added[data-drag-over='true'] .logo-choose {
+  border-color: var(--color-accent-text);
+}
+
+.logo-file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The logo sits on a white code, so the thumbnail keeps that surface. */
+.logo-thumb {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border: 2px solid var(--color-edge);
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.logo-choose {
+  min-height: 52px;
+}
+
+.logo-choose:has(:focus-visible) {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.logo-choose--busy {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.logo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.logo-actions .brand-field {
+  margin-bottom: 0;
+}
+
+.logo-actions .btn-secondary {
+  width: 100%;
+}
+
+.file-drop-desktop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .logo-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo-actions .btn-secondary {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .file-drop-desktop {
+    display: inline;
+  }
+}
+
+@media (max-width: 1023px) {
+  .logo-choose {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .design-row-trigger {
@@ -1792,6 +1874,11 @@ a {
   .fields-two,
   .colours-bottom-row {
     grid-template-columns: 1fr;
+  }
+
+  /* Stacked pairs keep the plain field rhythm instead of gap plus margin. */
+  .logo-added .fields-two {
+    row-gap: 0;
   }
 
   .bulk-grid {

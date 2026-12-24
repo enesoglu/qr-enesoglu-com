@@ -98,6 +98,25 @@ export function ChevronDownIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function UploadIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M10 12.6V3.4" />
+      <path d="M6.3 6.9 10 3.2l3.7 3.7" />
+      <path d="M3.6 12.9v2.2c0 .94.76 1.7 1.7 1.7h9.4c.94 0 1.7-.76 1.7-1.7v-2.2" />
+    </svg>
+  );
+}
+
 export function LockIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg

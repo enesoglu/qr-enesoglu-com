@@ -349,7 +349,7 @@ export function FileDropZone({
   onFile,
 }: {
   label: string;
-  buttonLabel: string;
+  buttonLabel: ReactNode;
   hint?: string;
   accept: string;
   disabled?: boolean;

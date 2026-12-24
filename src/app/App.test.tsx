@@ -18,6 +18,7 @@ beforeEach(() => {
     mode: 'Single',
     design: defaultDesign(),
     previousDesign: null,
+    logoLevelRaised: false,
     exportOptions: { format: 'png', sizePx: 1024 },
     payloads: {
       text: { kind: 'text', text: 'https://example.com' },
@@ -143,13 +144,58 @@ it('loads a logo locally, shows drag-over feedback without a raw file input, and
       screen.getByText('Error correction raised to H for the logo.'),
     ).toBeTruthy(),
   );
+  // The raised note replaces the transient reading message.
+  expect(screen.queryByText('Reading image…')).toBeNull();
   expect(useAppStore.getState().design.errorCorrection).toBe('H');
   expect(useAppStore.getState().design.logo?.aspectRatio).toBe(2);
+  expect(useAppStore.getState().design.logo?.size).toBe(0.16);
   expect(useAppStore.getState().design.logo?.src).toMatch(
     /^data:image\/png;base64,/,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
   expect(useAppStore.getState().design.logo).toBeNull();
+});
+
+it('dismisses the raised-level note once another level is chosen', async () => {
+  class LoadedImage {
+    naturalWidth = 200;
+    naturalHeight = 100;
+    onload: (() => void) | null = null;
+    set src(_value: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  vi.stubGlobal('Image', LoadedImage);
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /Logo/ }));
+  fireEvent.change(screen.getByLabelText('Upload logo'), {
+    target: { files: [new File(['image'], 'logo.png', { type: 'image/png' })] },
+  });
+  await waitFor(() =>
+    expect(
+      screen.getByText('Error correction raised to H for the logo.'),
+    ).toBeTruthy(),
+  );
+  expect(screen.getByText('16%')).toBeTruthy();
+  expect(screen.getByText('1 module')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: /Advanced/ }));
+  fireEvent.change(screen.getByLabelText('Error correction'), {
+    target: { value: 'Q' },
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByText('Error correction raised to H for the logo.'),
+    ).toBeNull(),
+  );
+
+  // Returning to H manually does not bring the note back.
+  fireEvent.change(screen.getByLabelText('Error correction'), {
+    target: { value: 'H' },
+  });
+  expect(
+    screen.queryByText('Error correction raised to H for the logo.'),
+  ).toBeNull();
 });
 
 it('allows undoing Reset design', () => {

@@ -55,6 +55,8 @@ interface AppState {
   activeKind: PayloadKind;
   design: QrDesign;
   previousDesign: QrDesign | null;
+  /** True from the upload that raised the level until a level is chosen. */
+  logoLevelRaised: boolean;
   exportOptions: Preferences['exportOptions'];
   mode: 'Single' | 'Bulk';
   setKind: (kind: PayloadKind) => void;
@@ -88,6 +90,7 @@ export function createAppStore() {
         activeKind: 'text',
         design: defaultDesign(),
         previousDesign: null,
+        logoLevelRaised: false,
         exportOptions: { format: 'png', sizePx: 1024 },
         mode: 'Single',
         setKind: (activeKind) => set({ activeKind }),
@@ -101,7 +104,17 @@ export function createAppStore() {
               },
             },
           })),
-        setDesign: (design) => set({ design, previousDesign: null }),
+        setDesign: (design) =>
+          set((state) => ({
+            design,
+            previousDesign: null,
+            // Choosing another error correction level dismisses the note
+            // about the level a logo upload raised.
+            logoLevelRaised:
+              design.errorCorrection === state.design.errorCorrection
+                ? state.logoLevelRaised
+                : false,
+          })),
         setExport: (options) =>
           set((state) => ({
             exportOptions: { ...state.exportOptions, ...options },
@@ -122,6 +135,7 @@ export function createAppStore() {
                 errorCorrection: raised ? 'H' : state.design.errorCorrection,
               },
               previousDesign: null,
+              logoLevelRaised: raised,
             };
           });
           return raised;

@@ -7,11 +7,13 @@ import {
   RangeField,
   ShapePicker,
   Switch,
+  useFileDrop,
 } from '../components/Controls';
 import {
   ChevronDownIcon,
   MinusIcon,
   PlusIcon,
+  UploadIcon,
   WarningIcon,
 } from '../components/Icons';
 import type { Fill, LogoOptions, QrDesign } from '../core/types';
@@ -311,15 +313,16 @@ export async function readLogo(file: File): Promise<LogoOptions> {
     image.onerror = () => reject(new Error('Unable to load this image.'));
     image.src = src;
   });
-  return { src, aspectRatio, size: 0.2, padding: 1, clearModules: true };
+  return { src, aspectRatio, size: 0.16, padding: 1, clearModules: true };
 }
 
 export function LogoPanel() {
-  const { design, setLogo } = useAppStore();
+  const { design, setLogo, logoLevelRaised } = useAppStore();
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
+  const drop = useFileDrop(busy, (file) => void upload(file));
 
   async function upload(file?: File) {
     if (!file) return;
@@ -329,12 +332,11 @@ export function LogoPanel() {
     setMessage('Reading image…');
     try {
       const logo = await readLogo(file);
-      if (request.current === token)
-        setMessage(
-          setLogo(logo)
-            ? 'Error correction raised to H for the logo.'
-            : 'Logo added.',
-        );
+      if (request.current === token) {
+        // A raised level explains itself in its own note; no message needed.
+        if (setLogo(logo)) setMessage('');
+        else setMessage('Logo added.');
+      }
     } catch (error) {
       if (request.current === token) {
         setIsError(true);
@@ -349,16 +351,32 @@ export function LogoPanel() {
     if (design.logo) setLogo({ ...design.logo, ...patch });
   }
 
+  function removeLogo() {
+    request.current++;
+    setBusy(false);
+    setIsError(false);
+    setLogo(null);
+    setMessage('Logo removed.');
+  }
+
   return (
     <div>
-      <FileDropZone
-        label="Upload logo"
-        buttonLabel="Choose an image or drop it here"
-        hint="PNG, JPEG, WebP or SVG · up to 2 MB"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
-        disabled={busy}
-        onFile={(file) => void upload(file)}
-      />
+      {!design.logo && (
+        <FileDropZone
+          label="Upload logo"
+          buttonLabel={
+            <>
+              Choose an image
+              <span className="file-drop-desktop"> or drop it here</span>
+            </>
+          }
+          hint="PNG, JPEG, WebP or SVG, up to 2 MB"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          disabled={busy}
+          icon={<UploadIcon />}
+          onFile={(file) => void upload(file)}
+        />
+      )}
       {message && (
         <p
           className={`status-line${isError ? ' status-line--error' : ''}`}
@@ -369,58 +387,75 @@ export function LogoPanel() {
         </p>
       )}
       {design.logo && (
-        <div className="logo-controls">
-          <label className="brand-field">
-            <span className="brand-field-label">
-              Logo size · {Math.round(design.logo.size * 100)}%
-            </span>
-            <input
-              className="brand-range"
-              type="range"
+        <div
+          className="logo-added"
+          data-drag-over={drop.dragOver ? 'true' : 'false'}
+          {...drop.handlers}
+        >
+          <div className="logo-file-row">
+            <img
+              className="logo-thumb"
+              src={design.logo.src}
+              alt=""
+              width="52"
+              height="52"
+            />
+            <label
+              className={`btn-secondary logo-choose${busy ? ' logo-choose--busy' : ''}`}
+            >
+              <input
+                className="sr-only"
+                type="file"
+                aria-label="Choose another image"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                disabled={busy}
+                onChange={(event) => {
+                  void upload(event.target.files?.[0]);
+                  event.target.value = '';
+                }}
+              />
+              Choose another image
+            </label>
+          </div>
+          {logoLevelRaised && (
+            <p className="status-line" role="status">
+              Error correction raised to H for the logo.
+            </p>
+          )}
+          <div className="fields-two">
+            <RangeField
+              label="Logo size"
+              value={Math.round(design.logo.size * 100)}
+              valueText={`${Math.round(design.logo.size * 100)}%`}
               min={10}
               max={30}
-              value={Math.round(design.logo.size * 100)}
-              onChange={(event) =>
-                updateLogo({ size: Number(event.target.value) / 100 })
-              }
+              onChange={(size) => updateLogo({ size: size / 100 })}
             />
-          </label>
-          <label className="brand-field">
-            <span className="brand-field-label">
-              Logo padding · {design.logo.padding}
-            </span>
-            <input
-              className="brand-range"
-              type="range"
+            <RangeField
+              label="Logo padding"
+              value={design.logo.padding}
+              valueText={moduleText(design.logo.padding)}
               min={0}
               max={4}
-              step={1}
-              value={design.logo.padding}
-              onChange={(event) =>
-                updateLogo({ padding: Number(event.target.value) })
-              }
-            />
-          </label>
-          <div className="brand-field">
-            <Switch
-              label="Clear modules behind logo"
-              checked={design.logo.clearModules}
-              onChange={(clearModules) => updateLogo({ clearModules })}
+              onChange={(padding) => updateLogo({ padding })}
             />
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              request.current++;
-              setBusy(false);
-              setIsError(false);
-              setLogo(null);
-              setMessage('Logo removed.');
-            }}
-          >
-            Remove logo
-          </button>
+          <div className="logo-actions">
+            <div className="brand-field">
+              <Switch
+                label="Clear modules behind logo"
+                checked={design.logo.clearModules}
+                onChange={(clearModules) => updateLogo({ clearModules })}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={removeLogo}
+            >
+              Remove logo
+            </button>
+          </div>
         </div>
       )}
     </div>
