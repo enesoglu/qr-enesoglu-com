@@ -782,13 +782,71 @@ a {
   outline-offset: 2px;
 }
 
-/* Range slider */
+/* Range slider (label at the left, bold value at the right) */
+
+.brand-field--range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+.brand-field--range .brand-range {
+  grid-column: 1 / -1;
+}
+
+.brand-field-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 
 .brand-range {
+  --range-fill: 0%;
   width: 100%;
   min-height: 44px;
-  accent-color: var(--color-accent);
+  margin: 0;
+  appearance: none;
   background: transparent;
+}
+
+.brand-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--color-ink) var(--range-fill),
+    var(--color-line) var(--range-fill)
+  );
+}
+
+.brand-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-ink);
+}
+
+.brand-range::-moz-range-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+
+.brand-range::-moz-range-progress {
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-ink);
+}
+
+.brand-range::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-ink);
 }
 
 /* Shape picker (square tiles with the label under them) */

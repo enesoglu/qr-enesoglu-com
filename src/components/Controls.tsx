@@ -1,4 +1,11 @@
-import { useId, useState, useRef, type DragEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useState,
+  useRef,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+} from 'react';
 import { CheckIcon, WarningIcon } from './Icons';
 
 function sentenceCase(text: string): string {
@@ -134,6 +141,46 @@ export function Checkbox({
         {checked && <CheckIcon />}
       </span>
       <span>{label}</span>
+    </label>
+  );
+}
+
+export function RangeField({
+  label,
+  value,
+  valueText,
+  min,
+  max,
+  step = 1,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  valueText: string;
+  min: number;
+  max: number;
+  step?: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  // A hard colour stop keeps the filled part flat while tracking the value.
+  const fill = `${Math.round(((value - min) / (max - min)) * 1000) / 10}%`;
+  return (
+    <label className="brand-field brand-field--range">
+      <span className="brand-field-name">{label}</span>
+      <span className="brand-field-value">{valueText}</span>
+      <input
+        className="brand-range"
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        style={{ '--range-fill': fill } as CSSProperties}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
     </label>
   );
 }

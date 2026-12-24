@@ -4,6 +4,7 @@ import {
   ColorInput,
   FileDropZone,
   RadioGroup,
+  RangeField,
   ShapePicker,
   Switch,
 } from '../components/Controls';
@@ -28,6 +29,9 @@ const eccPercentages: Record<QrDesign['errorCorrection'], string> = {
   Q: '25%',
   H: '30%',
 };
+
+const moduleText = (value: number) =>
+  `${value} module${value === 1 ? '' : 's'}`;
 
 const levelProblems: Partial<Record<LevelState, string>> = {
   logo: 'unreadable with this logo',
@@ -137,21 +141,14 @@ export function ColorsPanel() {
             />
           </div>
           {fill.type === 'linear' && (
-            <label className="brand-field">
-              <span className="brand-field-label">
-                Rotation · {fill.rotation}°
-              </span>
-              <input
-                className="brand-range"
-                type="range"
-                min={0}
-                max={360}
-                value={fill.rotation}
-                onChange={(event) =>
-                  setFill({ ...fill, rotation: Number(event.target.value) })
-                }
-              />
-            </label>
+            <RangeField
+              label="Rotation"
+              value={fill.rotation}
+              valueText={`${fill.rotation}°`}
+              min={0}
+              max={360}
+              onChange={(rotation) => setFill({ ...fill, rotation })}
+            />
           )}
           <ColorInput
             label="Background"
@@ -442,60 +439,56 @@ export function AdvancedPanel() {
 
   return (
     <div>
-      <label className="brand-field">
-        <span className="brand-field-label">Error correction</span>
-        <span className="select-wrap">
-          <select
-            className="brand-select"
-            value={design.errorCorrection}
-            aria-describedby={blocked.length ? levelNoteId : undefined}
-            onChange={(event) => {
-              setRestored(false);
-              setDesign({
-                ...design,
-                errorCorrection: event.target
-                  .value as QrDesign['errorCorrection'],
-              });
-            }}
-          >
-            {(['L', 'M', 'Q', 'H'] as const).map((level) => {
-              const problem = levels && levelProblems[levels[level]];
-              return (
-                <option
-                  key={level}
-                  value={level}
-                  disabled={!!problem && level !== design.errorCorrection}
-                >
-                  {`${level} · ${eccPercentages[level]} recovery${problem ? ` · ${problem}` : ''}`}
-                </option>
-              );
-            })}
-          </select>
-          <ChevronDownIcon className="select-chevron" />
-        </span>
-      </label>
+      <div className="fields-two">
+        <label className="brand-field">
+          <span className="brand-field-label">Error correction</span>
+          <span className="select-wrap">
+            <select
+              className="brand-select"
+              value={design.errorCorrection}
+              aria-describedby={blocked.length ? levelNoteId : undefined}
+              onChange={(event) => {
+                setRestored(false);
+                setDesign({
+                  ...design,
+                  errorCorrection: event.target
+                    .value as QrDesign['errorCorrection'],
+                });
+              }}
+            >
+              {(['L', 'M', 'Q', 'H'] as const).map((level) => {
+                const problem = levels && levelProblems[levels[level]];
+                return (
+                  <option
+                    key={level}
+                    value={level}
+                    disabled={!!problem && level !== design.errorCorrection}
+                  >
+                    {`${level} · ${eccPercentages[level]} recovery${problem ? ` · ${problem}` : ''}`}
+                  </option>
+                );
+              })}
+            </select>
+            <ChevronDownIcon className="select-chevron" />
+          </span>
+        </label>
+        <RangeField
+          label="Quiet zone"
+          value={design.margin}
+          valueText={moduleText(design.margin)}
+          min={0}
+          max={10}
+          onChange={(margin) => {
+            setRestored(false);
+            setDesign({ ...design, margin });
+          }}
+        />
+      </div>
       {blocked.length > 0 && (
         <p className="status-line" id={levelNoteId} role="status">
           {`With this logo our test cannot read level ${blocked.join(' or ')}. A smaller logo can make ${blocked.length > 1 ? 'them' : 'it'} work again.`}
         </p>
       )}
-      <label className="brand-field">
-        <span className="brand-field-label">
-          Quiet zone · {design.margin} modules
-        </span>
-        <input
-          className="brand-range"
-          type="range"
-          min={0}
-          max={10}
-          step={1}
-          value={design.margin}
-          onChange={(event) => {
-            setRestored(false);
-            setDesign({ ...design, margin: Number(event.target.value) });
-          }}
-        />
-      </label>
       <button
         type="button"
         className="btn-danger-outline"
