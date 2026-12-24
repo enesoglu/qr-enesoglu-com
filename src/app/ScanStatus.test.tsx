@@ -18,7 +18,7 @@ it('shows distinct icons and text for Scannable vs May not scan and exposes ever
     warnings: [],
   });
   const view = render(<ScanStatus svg="first" expected="hello" />);
-  expect(screen.getByText('Checking scan…')).toBeTruthy();
+  expect(screen.getByText('Checking…')).toBeTruthy();
   expect(
     view.container.querySelector('[data-scan-icon="checking"]'),
   ).toBeTruthy();

@@ -117,7 +117,7 @@ function ScanRow({
       </span>
       <span>
         {state === 'checking'
-          ? 'Checking scan…'
+          ? 'Checking…'
           : state === 'ok'
             ? 'Scannable'
             : 'May not scan'}

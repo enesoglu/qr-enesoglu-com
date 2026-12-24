@@ -875,7 +875,7 @@ a {
 .shape-picker-grid {
   display: grid;
   gap: 10px;
-  justify-content: center;
+  justify-content: start;
 }
 
 .shape-picker-grid[data-count='3'] {
@@ -1097,10 +1097,14 @@ a {
   border-bottom: 1px solid var(--color-line);
 }
 
+/* The row's own padding closes a panel; the last field adds nothing to it. */
+.design-row-body > div > .brand-field:last-child {
+  margin-bottom: 0;
+}
+
 /* Logo panel (empty drop zone above, added state below) */
 
 .logo-added {
-  margin-top: 18px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1889,7 +1893,7 @@ a {
   }
 
   /* Stacked pairs keep the plain field rhythm instead of gap plus margin. */
-  .logo-added .fields-two {
+  .design-row-body .fields-two {
     row-gap: 0;
   }
 

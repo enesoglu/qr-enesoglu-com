@@ -17,9 +17,9 @@ function dark(x: number, y: number): boolean {
   return y >= 0 && y < fragment.length && fragment[y][x] === '1';
 }
 
-/** Core draws interlocking diamonds; the sample leaves a small gap instead. */
+/** Core draws interlocking diamonds; in the sample they only touch. */
 function diamondModule(x: number, y: number): string {
-  return `M${x + 0.5} ${y + 0.1}L${x + 0.9} ${y + 0.5}L${x + 0.5} ${y + 0.9}L${x + 0.1} ${y + 0.5}Z`;
+  return `M${x + 0.5} ${y}L${x + 1} ${y + 0.5}L${x + 0.5} ${y + 1}L${x} ${y + 0.5}Z`;
 }
 
 export function bodySamplePath(shape: BodyShape): string {
