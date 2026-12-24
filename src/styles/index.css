@@ -1245,10 +1245,9 @@ a {
   min-width: 0;
 }
 
-.mobile-preview-meta-top {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+/* The scan reason stands below the square preview at full width. */
+.mobile-preview-grid + .scan-status {
+  margin-top: 16px;
 }
 
 .mobile-preview-meta .btn-secondary {

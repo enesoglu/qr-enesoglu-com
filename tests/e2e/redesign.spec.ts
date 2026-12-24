@@ -173,6 +173,56 @@ test('hides phone design rows for incomplete Wi-Fi and restores them when valid'
   ).toBeEnabled();
 });
 
+test('keeps the phone preview square with the scan reason below it at full width', async ({
+  page,
+}) => {
+  async function checkPreviewShape(width: number) {
+    const surfaceBox = await page
+      .locator('.mobile-preview-grid > .preview-surface')
+      .boundingBox();
+    expect(surfaceBox).not.toBeNull();
+    expect(surfaceBox!.width).toBeCloseTo(width === 360 ? 168 : 196, 0);
+    expect(Math.abs(surfaceBox!.height - surfaceBox!.width)).toBeLessThanOrEqual(
+      1,
+    );
+
+    const gridBox = await page.locator('.mobile-preview-grid').boundingBox();
+    const noteBox = await page.locator('.scan-status-note').boundingBox();
+    expect(noteBox).not.toBeNull();
+    expect(noteBox!.y).toBeGreaterThanOrEqual(
+      gridBox!.y + gridBox!.height - 1,
+    );
+    expect(Math.abs(noteBox!.x - gridBox!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(noteBox!.width - gridBox!.width)).toBeLessThanOrEqual(1);
+  }
+
+  for (const width of [360, 390] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    // One warning: the quiet zone is below 4 modules.
+    await page.getByRole('button', { name: /Advanced/ }).click();
+    await page.getByLabel(/Quiet zone/).fill('0');
+    await expect(page.locator('.scan-status-note')).toHaveText(
+      /quiet zone is below 4 modules/,
+    );
+    await checkPreviewShape(width);
+
+    // Two warnings: the transparent code also needs a light surface.
+    await page.getByRole('button', { name: /Colours/ }).click();
+    await page
+      .getByRole('switch', { name: 'Transparent background' })
+      .click();
+    await expect(page.locator('.scan-status-note')).toHaveText(
+      /transparent code needs a light surface/,
+    );
+    await expect(page.getByText('All scan warnings (2)')).toBeVisible();
+    await checkPreviewShape(width);
+  }
+});
+
 test('covers closed design rows, icon+text scan status, undoable reset, and custom file drop zones', async ({
   page,
 }) => {

@@ -92,25 +92,14 @@ function MobileSingleWorkspace({
           />
           {rendered.svg ? (
             <div className="mobile-preview-meta">
-              <div className="mobile-preview-meta-top">
-                <ScanStatus
-                  svg={pending ? '' : rendered.svg}
-                  expected={expected}
-                  pngSize={
-                    exportOptions.format === 'png' && validSize
-                      ? exportOptions.sizePx
-                      : undefined
-                  }
-                />
-                <button
-                  type="button"
-                  className="btn-summary-toggle"
-                  aria-expanded={showExport}
-                  onClick={() => setShowExport((open) => !open)}
-                >
-                  {formatExportSummary(exportOptions)}
-                </button>
-              </div>
+              <button
+                type="button"
+                className="btn-summary-toggle"
+                aria-expanded={showExport}
+                onClick={() => setShowExport((open) => !open)}
+              >
+                {formatExportSummary(exportOptions)}
+              </button>
               {canCopy && (
                 <button
                   type="button"
@@ -127,6 +116,17 @@ function MobileSingleWorkspace({
             <p className="empty-preview-text">{emptyState.message}</p>
           )}
         </div>
+        {rendered.svg && (
+          <ScanStatus
+            svg={pending ? '' : rendered.svg}
+            expected={expected}
+            pngSize={
+              exportOptions.format === 'png' && validSize
+                ? exportOptions.sizePx
+                : undefined
+            }
+          />
+        )}
         {rendered.svg && showExport && (
           <div className="mobile-export-drawer">
             <ExportOptions />
