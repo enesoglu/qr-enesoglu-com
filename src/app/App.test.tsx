@@ -176,6 +176,30 @@ it('allows undoing Reset design', () => {
   expect(screen.getByText('Design restored.')).toBeTruthy();
 });
 
+it('keeps the earlier design undoable when Reset design is pressed twice', () => {
+  render(<App />);
+  fireEvent.change(screen.getByLabelText('Code'), {
+    target: { value: '#153b65' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Advanced/ }));
+  fireEvent.change(screen.getByLabelText(/Quiet zone/), {
+    target: { value: '7' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reset design' }));
+  expect(useAppStore.getState().design).toEqual(defaultDesign());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reset design' }));
+  expect(useAppStore.getState().previousDesign?.margin).toBe(7);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(useAppStore.getState().design.margin).toBe(7);
+  expect(useAppStore.getState().design.body.fill).toEqual({
+    type: 'solid',
+    color: '#153b65',
+  });
+  expect(screen.getByText('Design restored.')).toBeTruthy();
+});
+
 it('rejects unsupported and oversized logo files', async () => {
   await expect(
     readLogo(new File(['text'], 'logo.txt', { type: 'text/plain' })),

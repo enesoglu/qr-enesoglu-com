@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_DESIGN } from '../core/defaults';
 import {
+  isDefaultDesign,
   preferencesKey,
   createPreferencesStorage,
   readPreferences,
@@ -126,10 +127,16 @@ export function createAppStore() {
           return raised;
         },
         resetDesign: () =>
-          set((state) => ({
-            previousDesign: structuredClone(state.design),
-            design: defaultDesign(),
-          })),
+          set((state) =>
+            // Resetting a design that is already the default must keep the
+            // earlier undo target instead of replacing it with the default.
+            isDefaultDesign(state.design)
+              ? {}
+              : {
+                  previousDesign: structuredClone(state.design),
+                  design: defaultDesign(),
+                },
+          ),
         undoResetDesign: () =>
           set((state) =>
             state.previousDesign

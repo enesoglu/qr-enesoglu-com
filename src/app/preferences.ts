@@ -163,15 +163,16 @@ export function readPreferences(value: unknown): Preferences {
     },
   };
 }
+export function isDefaultDesign(design: QrDesign): boolean {
+  return JSON.stringify(design) === JSON.stringify(DEFAULT_DESIGN);
+}
+
 function savedPreferences(value: StoredPreferences): StoredPreferences {
   const saved = readPreferences(value);
   // Omit the default design so Reset design removes the stored customization.
   return {
     ...saved,
-    design:
-      JSON.stringify(saved.design) === JSON.stringify(DEFAULT_DESIGN)
-        ? undefined
-        : saved.design,
+    design: isDefaultDesign(saved.design) ? undefined : saved.design,
   };
 }
 export function migratePreferences(value: unknown, version: number) {
