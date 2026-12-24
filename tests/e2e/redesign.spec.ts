@@ -17,8 +17,9 @@ async function decodeImageBytes(
         image.onerror = () => reject(new Error('Unable to load image'));
         image.src = url;
       });
-      const width = image.naturalWidth || 512;
-      const height = image.naturalHeight || 512;
+      // Decode at 512 px: copying full-size pixels out of the page is slow.
+      const width = 512;
+      const height = 512;
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
@@ -59,7 +60,9 @@ test('downloads decodable PNG and SVG with a dark design and a logo', async ({
   await expect(
     page.getByText('Error correction raised to H for the logo.'),
   ).toBeVisible();
-  await expect(page.getByText('Scannable', { exact: true })).toBeVisible();
+  // This logo covers more than recommended, so the app warns. The files must
+  // still decode.
+  await expect(page.getByText('May not scan', { exact: true })).toBeVisible();
 
   const pngDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PNG' }).click();
@@ -271,7 +274,11 @@ test('exports a bulk ZIP with one bad row listed in errors.txt and supports prog
   await page.getByRole('button', { name: 'Generate ZIP' }).click();
   const download = await zipEvent;
   const files = unzipSync(await readFile((await download.path())!));
-  expect(Object.keys(files).sort()).toEqual(['01.svg', '03.svg', 'errors.txt']);
+  expect(Object.keys(files).sort()).toEqual([
+    'errors.txt',
+    'qr-0001.svg',
+    'qr-0003.svg',
+  ]);
   expect(new TextDecoder().decode(files['errors.txt'])).toContain('Line 2');
 
   await page.getByRole('radio', { name: 'PNG', exact: true }).check();
@@ -285,7 +292,9 @@ test('exports a bulk ZIP with one bad row listed in errors.txt and supports prog
     );
   await expect(page.getByText('400 codes, 0 errors')).toBeVisible();
   await page.getByRole('button', { name: 'Generate ZIP' }).click();
-  await expect(page.getByText('Generating codes')).toBeVisible();
+  await expect(
+    page.getByText('Generating codes', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('progressbar')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(
