@@ -60,8 +60,9 @@ test('downloads decodable PNG and SVG with a dark design and a logo', async ({
   await expect(
     page.getByText('Error correction raised to H for the logo.'),
   ).toBeVisible();
-  // This logo covers more than recommended, so the app warns. The files must
-  // still decode.
+  // The 16% default no longer covers too much, so grow the logo until the
+  // app warns. The files must still decode.
+  await page.getByLabel(/^Logo size/).fill('30');
   await expect(page.getByText('May not scan', { exact: true })).toBeVisible();
 
   const pngDownload = page.waitForEvent('download');
