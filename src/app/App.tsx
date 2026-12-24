@@ -1,73 +1,300 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { RadioGroup } from '../components/Controls';
-import { ContentPanel } from './ContentPanel';
+import { QrBrandMark, WarningIcon } from '../components/Icons';
 import {
-  AdvancedPanel,
-  ColorsPanel,
-  LogoPanel,
-  ShapesPanel,
-} from './DesignPanels';
-import { PreviewCard } from './PreviewCard';
-import { useAppStore } from './store';
+  ContentHero,
+  ContentSecondaryFields,
+  useContentValidation,
+} from './ContentPanel';
+import { DesignAccordion } from './DesignPanels';
+import {
+  ExportOptions,
+  formatExportSummary,
+  pngSizeError,
+} from './ExportOptions';
+import { LogoAdvice } from './LogoAdvice';
+import { PreviewCard, PreviewSurface, useQrPreview } from './PreviewCard';
+import { ScanBadge, ScanReasons } from './ScanStatus';
+import { kindLabels, useAppStore } from './store';
+import { useTheme } from './theme';
 
 const BulkPanel = lazy(() =>
   import('./BulkPanel')
     .then((module) => ({ default: module.BulkPanel }))
     .catch(() => ({
       default: () => (
-        <p role="alert">
+        <p className="field-error" role="alert">
           Bulk tools could not load. Switch to Single to return to your draft.
         </p>
       ),
     })),
 );
+
 const repository = 'https://github.com/enesoglu/qr-enesoglu-com';
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true,
+  );
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    )
+      return;
+    const media = window.matchMedia('(min-width: 1024px)');
+    const onChange = (event: MediaQueryListEvent) =>
+      setIsDesktop(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return isDesktop;
+}
+
+function MobileSingleWorkspace({
+  touch,
+  errorFor,
+}: {
+  touch: (id: string) => void;
+  errorFor: (field: string) => string | undefined;
+}) {
+  const {
+    rendered,
+    pending,
+    validSize,
+    ready,
+    canCopy,
+    message,
+    expected,
+    emptyState,
+    design,
+    exportOptions,
+    exportImage,
+  } = useQrPreview();
+  const editingBulkDesign = useAppStore((state) => state.editingBulkDesign);
+  const invalidPngSize = exportOptions.format === 'png' && !validSize;
+  const [showExport, setShowExport] = useState(invalidPngSize);
+  const exportOpen = showExport || invalidPngSize;
+  const exportDrawerId = useId();
+  const exportSummary = formatExportSummary(exportOptions);
+  const svgCopySizeError =
+    rendered.svg && canCopy && exportOptions.format === 'svg' && !validSize
+      ? `Copy image uses the PNG size. ${pngSizeError}`
+      : '';
+  const emptyDownloadSizeError =
+    !rendered.svg && invalidPngSize
+      ? `PNG size is invalid. ${pngSizeError}`
+      : '';
+
+  return (
+    <div className="single-mobile">
+      <ContentSecondaryFields touch={touch} errorFor={errorFor} />
+      <aside
+        className="mobile-preview-sticky"
+        aria-label="QR preview and download"
+      >
+        <h2 className="sr-only">Preview</h2>
+        <div
+          className={`mobile-preview-grid${rendered.svg ? '' : ' mobile-preview-grid--empty'}`}
+        >
+          <PreviewSurface
+            svg={rendered.svg}
+            kindLabel={kindLabels[rendered.activeKind]}
+            transparent={design.background.transparent}
+            backgroundColor={design.background.color}
+            margin={design.margin}
+            pending={pending}
+            emptyIcon={emptyState.icon}
+          />
+          <div className="mobile-preview-meta">
+            <ScanBadge
+              svg={rendered.svg}
+              expected={expected}
+              pending={pending}
+              pngSize={
+                exportOptions.format === 'png' && validSize
+                  ? exportOptions.sizePx
+                  : undefined
+              }
+              idleMessage={!rendered.svg ? emptyState.message : undefined}
+            />
+            {rendered.svg && (
+              <>
+                <button
+                  type="button"
+                  className="btn-summary-toggle"
+                  aria-label={`Export options, ${exportSummary}`}
+                  aria-expanded={exportOpen}
+                  aria-controls={exportDrawerId}
+                  onClick={() =>
+                    setShowExport((open) => (invalidPngSize ? true : !open))
+                  }
+                >
+                  {exportSummary}
+                </button>
+                {canCopy && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    aria-label="Copy image"
+                    disabled={!ready || !validSize}
+                    onClick={() => void exportImage(true)}
+                  >
+                    Copy
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+        {rendered.svg && (
+          <ScanReasons
+            svg={rendered.svg}
+            expected={expected}
+            pending={pending}
+            pngSize={
+              exportOptions.format === 'png' && validSize
+                ? exportOptions.sizePx
+                : undefined
+            }
+          />
+        )}
+        <p
+          className={svgCopySizeError ? 'field-error' : 'sr-only'}
+          role="status"
+        >
+          {svgCopySizeError && <WarningIcon />}
+          <span>{svgCopySizeError}</span>
+        </p>
+        {rendered.svg && (
+          <div
+            id={exportDrawerId}
+            className="mobile-export-drawer"
+            hidden={!exportOpen}
+          >
+            <ExportOptions onEdit={() => setShowExport(true)} />
+          </div>
+        )}
+      </aside>
+      {(rendered.svg || rendered.tooLong || editingBulkDesign) && (
+        <DesignAccordion isDesktop={false} />
+      )}
+      <div className="mobile-download-wrap">
+        <LogoAdvice />
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={!ready}
+          onClick={() => void exportImage()}
+        >
+          Download {exportOptions.format.toUpperCase()}
+        </button>
+        <p
+          className={emptyDownloadSizeError ? 'field-error' : 'sr-only'}
+          role="status"
+        >
+          {emptyDownloadSizeError && <WarningIcon />}
+          <span>{emptyDownloadSizeError}</span>
+        </p>
+        {!canCopy && (
+          <p className="status-line">
+            Image copying is unavailable in this browser. Download the image
+            instead.
+          </p>
+        )}
+        <p className={message ? 'status-line' : 'sr-only'} role="status">
+          {message}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function SingleWorkspace() {
+  const isDesktop = useIsDesktop();
+  const { touch, errorFor } = useContentValidation();
+
+  return (
+    <>
+      <ContentHero touch={touch} errorFor={errorFor} />
+      {isDesktop ? (
+        <div className="single-workspace">
+          <div className="single-left">
+            <ContentSecondaryFields touch={touch} errorFor={errorFor} />
+            <DesignAccordion isDesktop />
+          </div>
+          <PreviewCard />
+        </div>
+      ) : (
+        <MobileSingleWorkspace touch={touch} errorFor={errorFor} />
+      )}
+    </>
+  );
+}
+
 export function App() {
   const { mode, setMode } = useAppStore();
+  const { theme, toggleTheme } = useTheme();
+
   return (
     <div className="app-shell">
-      <header>
-        <h1>QR Generator</h1>
-        <a href={repository} aria-label="View source on GitHub">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.86c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.6 9.6 0 0 1 12 6.82c.85 0 1.71.11 2.51.34 1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" />
-          </svg>
-        </a>
-      </header>
-      <main>
-        <div className="mode-switch">
+      <header className="app-header">
+        <div className="header-left">
+          <span className="brand-mark">
+            <QrBrandMark />
+          </span>
+          <h1 className="sr-only">qr</h1>
           <RadioGroup
             label="Mode"
             value={mode}
-            options={['Single', 'Bulk']}
+            options={['Single', 'Bulk'] as const}
             onChange={setMode}
           />
         </div>
+        <div className="header-right">
+          <button
+            type="button"
+            className="theme-dot-btn"
+            aria-label={
+              theme === 'dark'
+                ? 'Switch to light theme'
+                : 'Switch to dark theme'
+            }
+            aria-pressed={theme === 'dark'}
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              toggleTheme({
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2,
+              });
+            }}
+          >
+            <span className="theme-dot" aria-hidden="true" />
+          </button>
+          <a className="home-link" href="https://enesoglu.com">
+            enesoglu
+          </a>
+        </div>
+      </header>
+      <main className="app-main">
         {mode === 'Single' ? (
-          <div className="workspace">
-            <div className="controls">
-              <ContentPanel />
-              <ColorsPanel />
-              <ShapesPanel />
-              <LogoPanel />
-              <AdvancedPanel />
-            </div>
-            <PreviewCard />
-          </div>
+          <SingleWorkspace />
         ) : (
-          <Suspense fallback={<p role="status">Loading bulk tools…</p>}>
+          <Suspense
+            fallback={
+              <p className="status-line" role="status">
+                Loading bulk tools…
+              </p>
+            }
+          >
             <BulkPanel />
           </Suspense>
         )}
       </main>
-      <footer>
-        Runs entirely in your browser. Nothing is uploaded.{' '}
+      <footer className="app-footer">
+        <span>Runs entirely in your browser. Nothing is uploaded.</span>
         <a href={repository}>GitHub</a>
       </footer>
     </div>

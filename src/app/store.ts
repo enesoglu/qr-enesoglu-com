@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_DESIGN } from '../core/defaults';
 import {
+  isDefaultDesign,
   preferencesKey,
   createPreferencesStorage,
   readPreferences,
@@ -53,15 +54,21 @@ interface AppState {
   payloads: Record<PayloadKind, Payload>;
   activeKind: PayloadKind;
   design: QrDesign;
+  previousDesign: QrDesign | null;
+  /** True from the upload that raised the level until a level is chosen. */
+  logoLevelRaised: boolean;
   exportOptions: Preferences['exportOptions'];
   mode: 'Single' | 'Bulk';
+  editingBulkDesign: boolean;
   setKind: (kind: PayloadKind) => void;
   updatePayload: (field: string, value: string | boolean) => void;
   setDesign: (design: QrDesign) => void;
   setExport: (options: Partial<AppState['exportOptions']>) => void;
   setMode: (mode: AppState['mode']) => void;
+  editBulkDesign: () => void;
   setLogo: (logo: LogoOptions | null) => boolean;
   resetDesign: () => void;
+  undoResetDesign: () => void;
 }
 export function createAppStore() {
   const preferences = createPreferencesStorage();
@@ -84,8 +91,11 @@ export function createAppStore() {
         },
         activeKind: 'text',
         design: defaultDesign(),
+        previousDesign: null,
+        logoLevelRaised: false,
         exportOptions: { format: 'png', sizePx: 1024 },
         mode: 'Single',
+        editingBulkDesign: false,
         setKind: (activeKind) => set({ activeKind }),
         updatePayload: (field, value) =>
           set((state) => ({
@@ -97,28 +107,60 @@ export function createAppStore() {
               },
             },
           })),
-        setDesign: (design) => set({ design }),
+        setDesign: (design) =>
+          set((state) => ({
+            design,
+            previousDesign: null,
+            // Choosing another error correction level dismisses the note
+            // about the level a logo upload raised.
+            logoLevelRaised:
+              design.errorCorrection === state.design.errorCorrection
+                ? state.logoLevelRaised
+                : false,
+          })),
         setExport: (options) =>
           set((state) => ({
             exportOptions: { ...state.exportOptions, ...options },
           })),
-        setMode: (mode) => set({ mode }),
+        setMode: (mode) => set({ mode, editingBulkDesign: false }),
+        editBulkDesign: () => set({ mode: 'Single', editingBulkDesign: true }),
         setLogo: (logo) => {
           let raised = false;
           set((state) => {
+            // Only a new image raises the level. Resizing keeps the chosen one.
             raised =
-              !!logo && ['L', 'M'].includes(state.design.errorCorrection);
+              !!logo &&
+              logo.src !== state.design.logo?.src &&
+              ['L', 'M'].includes(state.design.errorCorrection);
             return {
               design: {
                 ...state.design,
                 logo,
                 errorCorrection: raised ? 'H' : state.design.errorCorrection,
               },
+              previousDesign: null,
+              logoLevelRaised: raised,
             };
           });
           return raised;
         },
-        resetDesign: () => set({ design: defaultDesign() }),
+        resetDesign: () =>
+          set((state) =>
+            // Resetting a design that is already the default must keep the
+            // earlier undo target instead of replacing it with the default.
+            isDefaultDesign(state.design)
+              ? {}
+              : {
+                  previousDesign: structuredClone(state.design),
+                  design: defaultDesign(),
+                },
+          ),
+        undoResetDesign: () =>
+          set((state) =>
+            state.previousDesign
+              ? { design: state.previousDesign, previousDesign: null }
+              : state,
+          ),
       }),
       {
         name: preferencesKey,
@@ -158,13 +200,20 @@ export function previewSvg(
   state: Pick<AppState, 'payloads' | 'activeKind' | 'design'>,
 ) {
   const encoded = encodedData(state);
-  if (!encoded.data) return { svg: '', error: encoded.error };
+  if (!encoded.data) return { svg: '', error: encoded.error, tooLong: false };
   try {
     return {
       svg: renderSvg(encoded.data, state.design, { sizePx: 320 }),
       error: '',
+      tooLong: false,
     };
   } catch (error) {
-    return { svg: '', error: errorMessage(error) };
+    return {
+      svg: '',
+      error: errorMessage(error),
+      // The message tells the user to lower the level, so the design rows
+      // must stay reachable while it shows.
+      tooLong: error instanceof QrDataTooLongError,
+    };
   }
 }
