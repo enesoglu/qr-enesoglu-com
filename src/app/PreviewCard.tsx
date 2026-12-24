@@ -55,7 +55,12 @@ export function emptyPreviewState(
     return { icon: 'qr', message: 'Add a network name to see the code.' };
   }
   if (payload.kind === 'text') {
-    return { icon: 'qr', message: 'Enter text or a URL to see the code.' };
+    return {
+      icon: 'qr',
+      message: !payload.text.trim()
+        ? 'Enter text or a URL to see the code.'
+        : fallbackError || 'Enter text or a URL to see the code.',
+    };
   }
   return {
     icon: 'qr',

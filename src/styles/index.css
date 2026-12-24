@@ -202,12 +202,12 @@ a {
 .dot-tabs {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 20px;
   flex-wrap: wrap;
 }
 
 .dot-tabs--compact {
-  gap: 24px;
+  gap: 12px;
 }
 
 .dot-tabs--scroll {
@@ -226,8 +226,9 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 6px 2px;
+  padding: 6px;
   font-size: 18px;
   font-weight: 500;
   color: var(--color-quiet);
@@ -235,6 +236,10 @@ a {
   cursor: pointer;
   border-radius: 8px;
   transition: color 180ms var(--ease-brand);
+}
+
+.dot-tab:first-child {
+  padding-left: 0;
 }
 
 .dot-tabs--compact .dot-tab {
@@ -346,7 +351,7 @@ a {
 .headline-input::placeholder {
   color: var(--color-fixed);
   font-weight: 500;
-  opacity: 0.72;
+  opacity: 1;
 }
 
 .headline-input:focus,
@@ -763,7 +768,7 @@ a {
 
 .brand-range {
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   accent-color: var(--color-accent);
   background: transparent;
 }
@@ -1161,7 +1166,7 @@ a {
 
 .scan-status-details summary {
   cursor: pointer;
-  min-height: 36px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   color: var(--color-ink);
@@ -1468,6 +1473,7 @@ a {
 .app-footer a {
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
   min-height: 44px;
   color: var(--color-quiet);
   font-weight: 500;
@@ -1533,7 +1539,7 @@ a {
   }
 
   .dot-tabs {
-    gap: 24px;
+    gap: 12px;
   }
 
   .dot-tab {
@@ -1552,6 +1558,7 @@ a {
 
   .headline-grow::after,
   .headline-input {
+    min-height: 44px;
     font-size: 46px;
     line-height: 1.06;
   }
@@ -1559,6 +1566,8 @@ a {
   .headline-grow[data-length='medium']::after,
   .headline-grow[data-length='medium'] .headline-input,
   .headline-input[data-length='medium'] {
+    min-height: 44px;
+    padding: 4px 0;
     font-size: 32px;
     line-height: 1.1;
   }
@@ -1566,6 +1575,8 @@ a {
   .headline-grow[data-length='long']::after,
   .headline-grow[data-length='long'] .headline-input,
   .headline-input[data-length='long'] {
+    min-height: 44px;
+    padding: 8px 0;
     font-size: 24px;
     line-height: 1.18;
   }
@@ -1651,7 +1662,7 @@ a {
   }
 
   .dot-tabs {
-    gap: 18px;
+    gap: 8px;
   }
 
   .headline-grow::after,

@@ -126,7 +126,7 @@ function MobileSingleWorkspace({
             <p className="empty-preview-text">{emptyState.message}</p>
           )}
         </div>
-        {showExport && (
+        {rendered.svg && showExport && (
           <div className="mobile-export-drawer">
             <ExportOptions />
           </div>

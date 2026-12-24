@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { RadioGroup } from '../components/Controls';
 import { ChevronDownIcon, WarningIcon } from '../components/Icons';
 import type { Preferences } from './preferences';
@@ -19,6 +20,7 @@ export function formatExportSummary(
 
 export function ExportOptions() {
   const { exportOptions, setExport } = useAppStore();
+  const errorId = useId();
   const customSize =
     exportOptions.customSize || !pngPresets.includes(exportOptions.sizePx);
   const validSize = validPngSize(exportOptions.sizePx);
@@ -69,6 +71,7 @@ export function ExportOptions() {
                 step={1}
                 value={exportOptions.sizePx || ''}
                 aria-invalid={!validSize}
+                aria-describedby={!validSize ? errorId : undefined}
                 onChange={(event) =>
                   setExport({
                     sizePx: Number(event.target.value),
@@ -79,7 +82,7 @@ export function ExportOptions() {
             </label>
           )}
           {!validSize && (
-            <p className="field-error" role="status">
+            <p className="field-error" id={errorId} role="status">
               <WarningIcon />
               <span>Choose a whole number from 64 to 8192.</span>
             </p>

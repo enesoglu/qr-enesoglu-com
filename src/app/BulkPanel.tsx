@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Checkbox, FileDropZone, RadioGroup } from '../components/Controls';
 import { WarningIcon } from '../components/Icons';
 import {
@@ -70,10 +70,13 @@ export function BulkPanel() {
     done: number;
     total: number;
   } | null>(null);
+  const [announcedProgress, setAnnouncedProgress] = useState('');
   const [message, setMessage] = useState('');
   const [showExport, setShowExport] = useState(false);
+  const bulkId = useId();
   const controller = useRef<AbortController | null>(null);
   const uploadRequest = useRef(0);
+  const lastAnnouncedAt = useRef(0);
 
   useEffect(
     () => () => {
@@ -122,6 +125,8 @@ export function BulkPanel() {
     const aborter = new AbortController();
     controller.current = aborter;
     setProgress({ done: 0, total: parsed.rows.length });
+    lastAnnouncedAt.current = Date.now();
+    setAnnouncedProgress(`Generating codes: 0 of ${parsed.rows.length}`);
     setMessage('Generating codes…');
     const rasterizer = createBatchRasterizer(aborter.signal);
     try {
@@ -131,7 +136,13 @@ export function BulkPanel() {
         rasterize: rasterizer.rasterize,
         signal: aborter.signal,
         onProgress: (done, total) => {
-          if (controller.current === aborter) setProgress({ done, total });
+          if (controller.current !== aborter) return;
+          setProgress({ done, total });
+          const now = Date.now();
+          if (done === total || now - lastAnnouncedAt.current >= 950) {
+            lastAnnouncedAt.current = now;
+            setAnnouncedProgress(`Generating codes: ${done} of ${total}`);
+          }
         },
       });
       if (aborter.signal.aborted || controller.current !== aborter) return;
@@ -158,6 +169,7 @@ export function BulkPanel() {
       if (controller.current === aborter) {
         controller.current = null;
         setProgress(null);
+        setAnnouncedProgress('');
       }
     }
   }
@@ -175,6 +187,16 @@ export function BulkPanel() {
             Math.floor((progress.done / progress.total) * MAX_PREVIEW_TILES),
           )
     : previews.length;
+
+  const hasInputErrors = Boolean(parsed.errors.length || parsed.blockingError);
+  const textareaDescribedBy =
+    [
+      parsed.errors.length ? `${bulkId}-errors` : '',
+      parsed.omittedErrors ? `${bulkId}-omitted` : '',
+      parsed.blockingError ? `${bulkId}-blocking` : '',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <section className="bulk-panel" aria-label="Bulk QR codes">
@@ -213,6 +235,14 @@ export function BulkPanel() {
                 : `${parsed.rows.length} ${parsed.rows.length === 1 ? 'code' : 'codes'}, ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`}
             </p>
           )}
+          <p
+            className="sr-only"
+            aria-live="polite"
+            aria-atomic="true"
+            data-bulk-progress="true"
+          >
+            {announcedProgress}
+          </p>
         </div>
         {progress && (
           <button
@@ -259,6 +289,8 @@ export function BulkPanel() {
               rows={8}
               value={bulkInput}
               disabled={!!progress}
+              aria-invalid={hasInputErrors}
+              aria-describedby={textareaDescribedBy}
               placeholder={
                 bulkFormat === 'Plain text'
                   ? 'enesoglu.com\nqr.enesoglu.com'
@@ -277,7 +309,7 @@ export function BulkPanel() {
           </label>
 
           {!!parsed.errors.length && (
-            <ul className="bulk-errors">
+            <ul className="bulk-errors" id={`${bulkId}-errors`}>
               {parsed.errors.map((error, index) => (
                 <li className="bulk-error-item" key={index}>
                   <WarningIcon />
@@ -289,13 +321,13 @@ export function BulkPanel() {
             </ul>
           )}
           {!!parsed.omittedErrors && (
-            <p className="field-error">
+            <p className="field-error" id={`${bulkId}-omitted`}>
               <WarningIcon />
               <span>{parsed.omittedErrors} additional errors.</span>
             </p>
           )}
           {parsed.blockingError && (
-            <p className="field-error" role="alert">
+            <p className="field-error" id={`${bulkId}-blocking`} role="alert">
               <WarningIcon />
               <span>{parsed.blockingError}</span>
             </p>

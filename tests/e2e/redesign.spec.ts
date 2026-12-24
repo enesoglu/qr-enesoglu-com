@@ -268,7 +268,10 @@ test('exports a bulk ZIP with one bad row listed in errors.txt and supports prog
   await page
     .getByRole('textbox')
     .fill(`https://enesoglu.com/one\n${tooLong}\nhttps://enesoglu.com/three`);
-  await expect(page.getByText('3 codes, 0 errors')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: '3 codes', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('3 codes, 0 errors')).toHaveClass(/\bsr-only\b/);
 
   const zipEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Generate ZIP' }).click();
@@ -286,18 +289,123 @@ test('exports a bulk ZIP with one bad row listed in errors.txt and supports prog
     .getByRole('textbox')
     .fill(
       Array.from(
-        { length: 400 },
+        { length: 600 },
         (_, index) => `https://example.org/${index}`,
       ).join('\n'),
     );
-  await expect(page.getByText('400 codes, 0 errors')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: '600 codes', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('600 codes, 0 errors')).toHaveClass(
+    /\bsr-only\b/,
+  );
+
+  const liveProgress = page.locator('[data-bulk-progress="true"]');
+  await expect(liveProgress).toHaveAttribute('aria-live', 'polite');
   await page.getByRole('button', { name: 'Generate ZIP' }).click();
   await expect(
     page.getByText('Generating codes', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect
+    .poll(async () => (await liveProgress.textContent()) ?? '', {
+      timeout: 15_000,
+    })
+    .toMatch(/Generating codes: [1-9]\d* of 600/);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(
     page.getByText('Generation cancelled.', { exact: true }),
   ).toBeVisible();
+});
+
+test('applies stored light theme on a dark device before the app script runs', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => {
+    localStorage.setItem('qr-enesoglu-com:theme', 'light');
+  });
+  let releaseApp!: () => void;
+  const appHeld = new Promise<void>((resolve) => {
+    releaseApp = resolve;
+  });
+  await page.route(/(\/src\/main\.tsx|\/assets\/.+\.js)$/, async (route) => {
+    await appHeld;
+    await route.continue();
+  });
+  const navigation = page.goto('/', { waitUntil: 'domcontentloaded' });
+  try {
+    await expect(page.locator('#root')).toBeAttached();
+    const mountedChildren = await page
+      .locator('#root')
+      .evaluate((element) => element.childElementCount);
+    expect(mountedChildren).toBe(0);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const hasStylesheet = await page.evaluate(
+      () => document.styleSheets.length > 0,
+    );
+    if (hasStylesheet) {
+      const prePaintBg = await page.evaluate(
+        () => getComputedStyle(document.body).backgroundColor,
+      );
+      expect(prePaintBg).toBe('rgb(255, 255, 255)');
+    }
+  } finally {
+    releaseApp();
+  }
+  await navigation;
+  await expect(page.getByLabel('Text or URL')).toBeVisible();
+  const mountedBg = await page.evaluate(
+    () => getComputedStyle(document.body).backgroundColor,
+  );
+  expect(mountedBg).toBe('rgb(255, 255, 255)');
+});
+
+test('shows the too-long render error instead of the empty prompt for oversized text', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Text or URL').fill('x'.repeat(5000));
+  await expect(
+    page.getByText(
+      'Content is too long. Shorten it or choose a lower error correction level.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Enter text or a URL to see the code.'),
+  ).toHaveCount(0);
+});
+
+test('ties custom PNG size and bulk textarea errors to their fields via aria-describedby', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Size' }).selectOption('custom');
+  const sizeInput = page.getByRole('spinbutton', { name: 'Size in pixels' });
+  await sizeInput.fill('17');
+  await expect(sizeInput).toHaveAttribute('aria-invalid', 'true');
+  const sizeErrorId = await sizeInput.getAttribute('aria-describedby');
+  expect(sizeErrorId).toBeTruthy();
+  await expect(page.locator(`[id="${sizeErrorId}"]`)).toContainText(
+    'Choose a whole number from 64 to 8192.',
+  );
+
+  await page.getByRole('radio', { name: 'Bulk', exact: true }).check();
+  await page.getByRole('radio', { name: 'CSV', exact: true }).check();
+  const bulkInput = page.getByRole('textbox');
+  await bulkInput.fill('ok,first\n,missing\n"broken,third');
+  await expect(bulkInput).toHaveAttribute('aria-invalid', 'true');
+  const bulkDescribedBy = await bulkInput.getAttribute('aria-describedby');
+  expect(bulkDescribedBy).toBeTruthy();
+  const ids = bulkDescribedBy!.split(/\s+/).filter(Boolean);
+  const describedText = (
+    await Promise.all(
+      ids.map((id) => page.locator(`[id="${id}"]`).textContent()),
+    )
+  ).join(' ');
+  expect(describedText).toContain('Data is required');
+  expect(describedText).toContain('Fix the input before exporting.');
+  await expect(page.getByText('1 code, 2 errors')).not.toHaveClass(
+    /\bsr-only\b/,
+  );
 });
