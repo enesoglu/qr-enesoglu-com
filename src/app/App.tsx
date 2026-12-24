@@ -8,6 +8,7 @@ import {
 } from './ContentPanel';
 import { DesignAccordion } from './DesignPanels';
 import { ExportOptions, formatExportSummary } from './ExportOptions';
+import { LogoAdvice } from './LogoAdvice';
 import { PreviewCard, PreviewSurface, useQrPreview } from './PreviewCard';
 import { ScanStatus } from './ScanStatus';
 import { kindLabels, useAppStore } from './store';
@@ -134,6 +135,7 @@ function MobileSingleWorkspace({
       </aside>
       {rendered.svg && <DesignAccordion isDesktop={false} />}
       <div className="mobile-download-wrap">
+        <LogoAdvice />
         <button
           type="button"
           className="btn-primary"

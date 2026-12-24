@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { LockIcon, QrPlaceholderIcon } from '../components/Icons';
 import { svgToPngBlob } from '../core/export/png';
 import type { Payload } from '../core/types';
+import { LogoAdvice } from './LogoAdvice';
 import { ExportOptions, validPngSize } from './ExportOptions';
 import { ScanStatus } from './ScanStatus';
 import {
@@ -263,6 +264,7 @@ export function PreviewCard() {
             </button>
           )}
         </div>
+        <LogoAdvice />
         {!canCopy && (
           <p className="status-line">
             Image copying is unavailable in this browser. Download the image

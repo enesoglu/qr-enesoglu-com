@@ -15,6 +15,8 @@ import {
 } from '../components/Icons';
 import { renderShapePreview } from '../core/render';
 import type { Fill, LogoOptions, QrDesign } from '../core/types';
+import type { LevelState } from '../core/export/logo-levels';
+import { useLogoLevels } from './logo-levels';
 import { errorMessage, useAppStore } from './store';
 
 const bodyThumbnail = (shape: QrDesign['body']['shape'], idPrefix: string) =>
@@ -36,6 +38,11 @@ const eccPercentages: Record<QrDesign['errorCorrection'], string> = {
   M: '15%',
   Q: '25%',
   H: '30%',
+};
+
+const levelProblems: Partial<Record<LevelState, string>> = {
+  logo: 'unreadable with this logo',
+  'too-long': 'content too long',
 };
 
 function capitalize(value: string): string {
@@ -436,6 +443,11 @@ export function AdvancedPanel() {
   const { design, previousDesign, setDesign, resetDesign, undoResetDesign } =
     useAppStore();
   const [restored, setRestored] = useState(false);
+  const levels = useLogoLevels();
+  const levelNoteId = useId();
+  const blocked = (['L', 'M', 'Q', 'H'] as const).filter(
+    (level) => levels?.[level] === 'logo',
+  );
 
   return (
     <div>
@@ -445,6 +457,7 @@ export function AdvancedPanel() {
           <select
             className="brand-select"
             value={design.errorCorrection}
+            aria-describedby={blocked.length ? levelNoteId : undefined}
             onChange={(event) => {
               setRestored(false);
               setDesign({
@@ -454,14 +467,27 @@ export function AdvancedPanel() {
               });
             }}
           >
-            <option value="L">L · 7% recovery</option>
-            <option value="M">M · 15% recovery</option>
-            <option value="Q">Q · 25% recovery</option>
-            <option value="H">H · 30% recovery</option>
+            {(['L', 'M', 'Q', 'H'] as const).map((level) => {
+              const problem = levels && levelProblems[levels[level]];
+              return (
+                <option
+                  key={level}
+                  value={level}
+                  disabled={!!problem && level !== design.errorCorrection}
+                >
+                  {`${level} · ${eccPercentages[level]} recovery${problem ? ` · ${problem}` : ''}`}
+                </option>
+              );
+            })}
           </select>
           <ChevronDownIcon className="select-chevron" />
         </span>
       </label>
+      {blocked.length > 0 && (
+        <p className="status-line" id={levelNoteId} role="status">
+          {`With this logo our test cannot read level ${blocked.join(' or ')}. A smaller logo can make ${blocked.length > 1 ? 'them' : 'it'} work again.`}
+        </p>
+      )}
       <label className="brand-field">
         <span className="brand-field-label">
           Quiet zone · {design.margin} modules

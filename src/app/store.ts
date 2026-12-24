@@ -109,8 +109,11 @@ export function createAppStore() {
         setLogo: (logo) => {
           let raised = false;
           set((state) => {
+            // Only a new image raises the level. Resizing keeps the chosen one.
             raised =
-              !!logo && ['L', 'M'].includes(state.design.errorCorrection);
+              !!logo &&
+              logo.src !== state.design.logo?.src &&
+              ['L', 'M'].includes(state.design.errorCorrection);
             return {
               design: {
                 ...state.design,
