@@ -226,6 +226,8 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* The set minimum would let a tab shrink below its text. */
+  flex-shrink: 0;
   min-width: 44px;
   min-height: 44px;
   padding: 6px;
@@ -1544,6 +1546,15 @@ a {
 
   .dot-tab {
     font-size: 17px;
+  }
+
+  .app-header .dot-tab {
+    font-size: 15px;
+  }
+
+  .app-header .dot-tabs {
+    flex-wrap: nowrap;
+    gap: 4px;
   }
 
   .content-hero {
