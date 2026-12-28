@@ -305,17 +305,15 @@ test('keeps every open panel free of sideways scroll from 360 to 1440', async ({
   }
 });
 
-test('opens desktop Colours for every type except Contact', async ({
-  page,
-}) => {
+test('opens desktop Colors for every type except Contact', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const colours = page.getByRole('button', { name: /Colours/ });
-  await expect(colours).toHaveAttribute('aria-expanded', 'true');
+  const colors = page.getByRole('button', { name: /Colors/ });
+  await expect(colors).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('radio', { name: 'Contact' }).check();
-  await expect(colours).toHaveAttribute('aria-expanded', 'false');
+  await expect(colors).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('radio', { name: 'Wi-Fi' }).check();
-  await expect(colours).toHaveAttribute('aria-expanded', 'true');
+  await expect(colors).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('names the wrong field beside the empty code', async ({ page }) => {

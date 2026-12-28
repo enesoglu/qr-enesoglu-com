@@ -116,14 +116,14 @@ it('keeps rare settings closed with their current values and updates summaries a
   expect(shapesTrigger.textContent).toContain('Rounded body, square corners');
 });
 
-it('opens desktop Colours for every type except Contact', () => {
+it('opens desktop Colors for every type except Contact', () => {
   render(<App />);
-  const colours = screen.getByRole('button', { name: /Colours/ });
-  expect(colours.getAttribute('aria-expanded')).toBe('true');
+  const colors = screen.getByRole('button', { name: /Colors/ });
+  expect(colors.getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(screen.getByRole('radio', { name: 'Contact' }));
-  expect(colours.getAttribute('aria-expanded')).toBe('false');
+  expect(colors.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(screen.getByRole('radio', { name: 'Wi-Fi' }));
-  expect(colours.getAttribute('aria-expanded')).toBe('true');
+  expect(colors.getAttribute('aria-expanded')).toBe('true');
 });
 
 it('loads a logo locally, shows drag-over feedback without a raw file input, and raises ECC', async () => {
@@ -330,20 +330,20 @@ it('shows phone design rows after Bulk Edit design even without a code, and hide
     },
   });
   render(<App />);
-  expect(screen.queryByRole('button', { name: /Colours/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Colors/ })).toBeNull();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Bulk' }));
   const editDesign = await screen.findByRole('button', { name: 'Edit design' });
   fireEvent.click(editDesign);
 
-  expect(screen.getByRole('button', { name: /Colours/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Colors/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Shapes/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Logo/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Advanced/ })).toBeTruthy();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Bulk' }));
   fireEvent.click(screen.getByRole('radio', { name: 'Single' }));
-  expect(screen.queryByRole('button', { name: /Colours/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Colors/ })).toBeNull();
 });
 
 it('labels the phone export toggle with aria-controls and keeps it open while custom PNG size is wrong', () => {
@@ -378,8 +378,7 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
     target: { value: '17' },
   });
   expect(
-    screen
-      .getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
       .disabled,
   ).toBe(true);
   expect(drawer?.querySelector('[role="status"]')).toBe(sizeStatus);
@@ -402,8 +401,7 @@ it('labels the phone export toggle with aria-controls and keeps it open while cu
     target: { value: '1024' },
   });
   expect(
-    screen
-      .getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
       .disabled,
   ).toBe(false);
   const validToggle = screen.getByRole('button', {
@@ -434,8 +432,7 @@ it('shows the PNG size error beside disabled buttons on empty phone Single and w
   });
   const emptyView = render(<App />);
   expect(
-    screen
-      .getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Download PNG' })
       .disabled,
   ).toBe(true);
   const emptyError = screen.getByText(
@@ -457,13 +454,11 @@ it('shows the PNG size error beside disabled buttons on empty phone Single and w
   );
   fireEvent.click(screen.getByRole('radio', { name: 'SVG' }));
   expect(
-    screen
-      .getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
       .disabled,
   ).toBe(false);
   expect(
-    screen
-      .getByRole<HTMLButtonElement>('button', { name: 'Copy image' })
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Copy image' })
       .disabled,
   ).toBe(true);
   const copyError = screen.getByText(
@@ -483,7 +478,7 @@ it('exposes h2 headings for Content, Preview and every design row button on desk
     expect(
       screen.getByRole('heading', { level: 2, name: 'Preview' }),
     ).toBeTruthy();
-    for (const title of ['Colours', 'Shapes', 'Logo', 'Advanced']) {
+    for (const title of ['Colors', 'Shapes', 'Logo', 'Advanced']) {
       const pattern = new RegExp(`^${title}`);
       const heading = screen.getByRole('heading', { level: 2, name: pattern });
       const button = screen.getByRole('button', { name: pattern });

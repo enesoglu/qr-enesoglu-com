@@ -469,7 +469,7 @@ a {
   color: var(--color-ink);
 }
 
-/* Form fields & controls (2px borders using control edge colour) */
+/* Form fields & controls (2px borders using control edge color) */
 
 .brand-field {
   display: flex;
@@ -1236,7 +1236,7 @@ a {
   padding: 4px 0 28px;
 }
 
-.colours-bottom-row {
+.colors-bottom-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
@@ -1902,7 +1902,7 @@ a {
 
 @media (max-width: 639px) {
   .fields-two,
-  .colours-bottom-row {
+  .colors-bottom-row {
     grid-template-columns: 1fr;
   }
 

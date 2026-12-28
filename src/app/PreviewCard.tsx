@@ -58,15 +58,14 @@ export function emptyPreviewState(
   fallbackError: string,
   issues: PayloadIssue[] = [],
 ): { icon: 'lock' | 'qr'; message: string } {
-  if (
-    payload.kind === 'wifi' &&
-    payload.encryption !== 'nopass' &&
-    !payload.password
-  ) {
-    return { icon: 'lock', message: 'Add the password to see the code.' };
-  }
-  if (payload.kind === 'wifi' && !payload.ssid.trim()) {
-    return { icon: 'qr', message: 'Add a network name to see the code.' };
+  if (payload.kind === 'wifi') {
+    const noName = !payload.ssid.trim();
+    const noPassword = payload.encryption !== 'nopass' && !payload.password;
+    if (noName || noPassword)
+      return {
+        icon: noPassword ? 'lock' : 'qr',
+        message: `Add the ${[noName && 'network name', noPassword && 'password'].filter(Boolean).join(' and ')} to see the code.`,
+      };
   }
   const wrong = issues.find((issue) => namedFields[issue.field]);
   if (wrong)
@@ -97,9 +96,27 @@ export function useQrPreview() {
     activeKind,
     design,
   }));
-  const [message, setMessage] = useState('');
+  // A message is about the image it was made for, so any change hides it.
+  const [status, setStatus] = useState({
+    text: '',
+    payloads,
+    activeKind,
+    design,
+    exportOptions,
+  });
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
+  const message =
+    status.payloads === payloads &&
+    status.activeKind === activeKind &&
+    status.design === design &&
+    status.exportOptions === exportOptions
+      ? status.text
+      : '';
+
+  function setMessage(text: string) {
+    setStatus({ text, payloads, activeKind, design, exportOptions });
+  }
 
   useEffect(() => {
     mounted.current = true;

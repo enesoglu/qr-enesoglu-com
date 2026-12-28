@@ -49,6 +49,59 @@ it('starts writing to the clipboard before PNG rasterization finishes', async ()
 
   finish(png);
   await screen.findByText('Image copied.');
+
+  // The copied image is no longer the one on screen.
+  act(() =>
+    useAppStore.setState({ exportOptions: { format: 'png', sizePx: 1024 } }),
+  );
+  expect(screen.queryByText('Image copied.')).toBeNull();
+});
+
+it('hides the copy message when the content or the design changes', async () => {
+  vi.mocked(svgToPngBlob).mockResolvedValue(new Blob());
+  vi.stubGlobal('ClipboardItem', class {});
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, {
+      clipboard: { value: { write: () => Promise.resolve() } },
+    }),
+  );
+  render(<PreviewCard />);
+
+  const { payloads, design } = useAppStore.getState();
+  for (const change of [
+    { payloads: { ...payloads, text: { kind: 'text', text: 'Other' } } },
+    { design: { ...design, margin: design.margin + 1 } },
+  ] as const) {
+    const copy = screen.getByRole('button', { name: 'Copy image' });
+    await waitFor(() => expect(copy).toHaveProperty('disabled', false));
+    fireEvent.click(copy);
+    await screen.findByText('Image copied.');
+    act(() => useAppStore.setState(change));
+    expect(screen.queryByText('Image copied.')).toBeNull();
+  }
+});
+
+it('names everything an empty Wi-Fi form still needs', () => {
+  const wifi = {
+    kind: 'wifi',
+    ssid: '',
+    password: '',
+    encryption: 'WPA',
+    hidden: false,
+  } as const;
+  const message = (change: object) =>
+    emptyPreviewState({ ...wifi, ...change }, '').message;
+  expect(message({})).toBe(
+    'Add the network name and password to see the code.',
+  );
+  expect(message({ ssid: 'Home' })).toBe('Add the password to see the code.');
+  expect(message({ password: 'secret' })).toBe(
+    'Add the network name to see the code.',
+  );
+  expect(message({ encryption: 'nopass' })).toBe(
+    'Add the network name to see the code.',
+  );
 });
 
 it('names the wrong field beside the empty code, as Wi-Fi does', () => {
@@ -164,13 +217,11 @@ it('shows the PNG size error beside Copy image on desktop when SVG is selected w
   );
   fireEvent.click(screen.getByRole('radio', { name: 'SVG' }));
   expect(
-    screen
-      .getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Download SVG' })
       .disabled,
   ).toBe(false);
   expect(
-    screen
-      .getByRole<HTMLButtonElement>('button', { name: 'Copy image' })
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Copy image' })
       .disabled,
   ).toBe(true);
   const errorText = screen.getByText(
@@ -180,7 +231,7 @@ it('shows the PNG size error beside Copy image on desktop when SVG is selected w
   expect(initialStatuses).toContain(errorText.closest('p'));
 });
 
-it('keeps Checking in the live region instead of Enter valid content while editing colours', () => {
+it('keeps Checking in the live region instead of Enter valid content while editing colors', () => {
   render(<PreviewCard />);
   act(() => {
     const current = useAppStore.getState().design;
@@ -210,9 +261,7 @@ it('shows Checking during debounce when valid content replaces an empty preview'
     useAppStore.getState().updatePayload('text', 'https://example.com');
   });
   expect(status.textContent).toBe('Preview scan · Checking…');
-  expect(
-    screen.queryByText('Enter text or a URL to see the code.'),
-  ).toBeNull();
+  expect(screen.queryByText('Enter text or a URL to see the code.')).toBeNull();
   expect(
     screen.queryByText('Enter valid content to check scanning.'),
   ).toBeNull();
@@ -227,7 +276,9 @@ it('keeps the empty prompt during debounce while incomplete input stays invalid'
     },
   });
   render(<PreviewCard />);
-  const status = screen.getByText('Add the password to see the code.');
+  const status = screen.getByText(
+    'Add the network name and password to see the code.',
+  );
 
   act(() => {
     useAppStore.getState().updatePayload('ssid', 'Home');

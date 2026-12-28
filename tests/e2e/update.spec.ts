@@ -61,11 +61,13 @@ test('a waiting release preserves drafts and activates on the last tab reload', 
         ),
       )
       .toBe(true);
-    await other.reload();
+    // A new visit already gets the release, although the open draft holds the
+    // old worker in place.
+    await other.goto(url);
     await expect(other.getByLabel('Text or URL')).toBeVisible();
     await expect(other.locator('script[type=module]')).toHaveAttribute(
       'src',
-      /previous-assets/,
+      /^\/assets\//,
     );
     await other.close();
     await context.setOffline(true);
