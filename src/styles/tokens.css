@@ -1,0 +1,92 @@
+/*
+ * enesoglu brand tokens (from brand/tokens.css).
+ * Set data-app="qr" on <html>; `accent` follows it.
+ * Apps follow the device until the visitor chooses. Dark = data-theme="dark" on <html>.
+ */
+@theme {
+  --font-sans:
+    'Onest Variable', 'Onest', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Arial, sans-serif;
+
+  --color-ink: #0e0e0e;
+  --color-paper: #ffffff;
+  --color-fixed: #8c8c8c;
+  --color-quiet: #6b6b6b;
+  --color-line: #d9d9d9;
+  --color-edge: #8c8c8c;
+  --color-error: #c4122a;
+
+  --color-qr: #d61f34;
+
+  --radius-control: 0.875rem;
+  --ease-brand: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  color-scheme: light;
+  --qr-surface: #ffffff;
+  --qr-checker: #e6e6e6;
+}
+
+/* Follow OS dark mode before JS hydrates data-theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-ink: #ffffff;
+    --color-paper: #0e0e0e;
+    --color-fixed: #787878;
+    --color-quiet: #a3a3a3;
+    --color-line: #303030;
+    --color-edge: #787878;
+    --color-error: #ff6b78;
+  }
+
+  :root:not([data-theme])[data-app='qr'] {
+    --app-accent-text: #f2495a;
+  }
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: #ffffff;
+  --color-paper: #0e0e0e;
+  --color-fixed: #787878;
+  --color-quiet: #a3a3a3;
+  --color-line: #303030;
+  --color-edge: #787878;
+  --color-error: #ff6b78;
+}
+
+@theme inline {
+  --color-accent: var(--app-accent, #0e0e0e);
+  --color-on-accent: var(--app-on-accent, var(--color-paper));
+  --color-accent-text: var(--app-accent-text, var(--color-ink));
+}
+
+[data-app='qr'] {
+  --app-accent: var(--color-qr);
+  --app-on-accent: #ffffff;
+  --app-accent-text: var(--color-qr);
+}
+
+[data-theme='dark'] [data-app='qr'],
+[data-theme='dark'][data-app='qr'] {
+  --app-accent-text: #f2495a;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

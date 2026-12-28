@@ -5,6 +5,27 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Self-hosted Onest variable typography, brand tokens, QR app mark, favicons and a device-following theme switch with View Transitions dot spread.
+- Undo support after resetting the QR design.
+- Drag-over visual states on logo and bulk file drop zones without raw browser file inputs.
+- Multi-tile bulk QR preview grid and live generation counter (`X of Y`).
+
+### Changed
+
+- Redesign Single and Bulk layouts to match the approved `qr.enesoglu.com` screens across desktop and phone viewports in light and dark themes.
+- Keep the QR preview pinned and visible on phones while design rows are opened and edited.
+- Collapse secondary design panels (`Shapes`, `Logo`, `Advanced`, and `Colours` on phones) into rows showing their live current values.
+- Distinguish `Scannable` and `May not scan` states by both icon and text rather than colour alone.
+- Keep the QR code surface white in dark theme while preserving backwards compatibility with saved `v1` design preferences.
+
+### Removed
+
+- Remove unused legacy stylesheet rules from `src/styles/index.css`.
+
 ## [1.0.1] - 2026-12-11
 
 ### Fixed

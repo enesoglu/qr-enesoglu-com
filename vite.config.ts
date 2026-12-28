@@ -12,15 +12,15 @@ export default defineConfig({
       workbox: {
         clientsClaim: true,
         importScripts: ['update-on-reload.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,txt}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,txt,woff2}'],
       },
       manifest: {
         name: 'QR Generator',
         short_name: 'QR',
         description:
           'Free, private QR codes. Works entirely on your device, even offline.',
-        theme_color: '#18181b',
-        background_color: '#fafafa',
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
         icons: [

@@ -1,7 +1,11 @@
+import '@fontsource-variable/onest/wght.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { initTheme } from './app/theme';
 import './styles/index.css';
+
+initTheme();
 
 async function activateOnReload(): Promise<boolean> {
   const [navigation] = performance.getEntriesByType('navigation');

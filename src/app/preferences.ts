@@ -96,7 +96,7 @@ function logo(value: unknown): LogoOptions | null {
       Number.MAX_VALUE,
       1,
     ),
-    size: number(saved.size, 0.1, 0.3, 0.2),
+    size: number(saved.size, 0.1, 0.3, 0.16),
     padding: number(saved.padding, 0, 4, 1, true),
     clearModules:
       typeof saved.clearModules === 'boolean' ? saved.clearModules : true,
@@ -163,15 +163,16 @@ export function readPreferences(value: unknown): Preferences {
     },
   };
 }
+export function isDefaultDesign(design: QrDesign): boolean {
+  return JSON.stringify(design) === JSON.stringify(DEFAULT_DESIGN);
+}
+
 function savedPreferences(value: StoredPreferences): StoredPreferences {
   const saved = readPreferences(value);
   // Omit the default design so Reset design removes the stored customization.
   return {
     ...saved,
-    design:
-      JSON.stringify(saved.design) === JSON.stringify(DEFAULT_DESIGN)
-        ? undefined
-        : saved.design,
+    design: isDefaultDesign(saved.design) ? undefined : saved.design,
   };
 }
 export function migratePreferences(value: unknown, version: number) {

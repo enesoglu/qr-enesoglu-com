@@ -171,3 +171,68 @@ it('falls back safely for unknown future versions and unavailable storage', () =
   });
   expect(() => createAppStore()).not.toThrow();
 });
+it('loads designs saved by the version on main without loss', () => {
+  localStorage.setItem(
+    preferencesKey,
+    JSON.stringify({
+      state: {
+        design: {
+          errorCorrection: 'Q',
+          margin: 6,
+          body: {
+            shape: 'rounded',
+            fill: {
+              type: 'linear',
+              rotation: 45,
+              stops: [
+                { offset: 0, color: '#115e59' },
+                { offset: 1, color: '#0f172a' },
+              ],
+            },
+          },
+          cornerFrame: { shape: 'circle', color: '#112233' },
+          cornerDot: { shape: 'diamond', color: '#112233' },
+          background: { color: '#fafafa', transparent: true },
+          logo: {
+            src: 'data:image/png;base64,AAAA',
+            aspectRatio: 1.5,
+            size: 0.25,
+            padding: 2,
+            clearModules: false,
+          },
+        },
+        exportOptions: { format: 'png', sizePx: 2048 },
+        activeKind: 'contact',
+      },
+      version: 1,
+    }),
+  );
+  const restored = createAppStore().getState();
+  expect(restored.activeKind).toBe('contact');
+  expect(restored.exportOptions).toEqual({ format: 'png', sizePx: 2048 });
+  expect(restored.design).toEqual({
+    errorCorrection: 'Q',
+    margin: 6,
+    body: {
+      shape: 'rounded',
+      fill: {
+        type: 'linear',
+        rotation: 45,
+        stops: [
+          { offset: 0, color: '#115e59' },
+          { offset: 1, color: '#0f172a' },
+        ],
+      },
+    },
+    cornerFrame: { shape: 'circle', color: '#112233' },
+    cornerDot: { shape: 'diamond', color: '#112233' },
+    background: { color: '#fafafa', transparent: true },
+    logo: {
+      src: 'data:image/png;base64,AAAA',
+      aspectRatio: 1.5,
+      size: 0.25,
+      padding: 2,
+      clearModules: false,
+    },
+  });
+});

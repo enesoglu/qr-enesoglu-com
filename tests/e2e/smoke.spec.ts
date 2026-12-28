@@ -9,7 +9,10 @@ test('renders a live QR preview with no accessibility violations', async ({
 }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'QR Generator' }),
+    page.getByRole('heading', { name: 'qr', exact: true }),
+  ).toBeAttached();
+  await expect(
+    page.getByRole('link', { name: 'enesoglu', exact: true }),
   ).toBeVisible();
   const preview = page.getByRole('img', { name: 'QR code preview' });
   const initial = await preview.getAttribute('src');
@@ -31,7 +34,7 @@ test('exports a decodable PNG and preserves transparent backgrounds', async ({
 }) => {
   await page.goto('/');
   await page.getByLabel('Text or URL').fill('PNG export verification');
-  await page.getByRole('combobox', { name: /PNG size/ }).selectOption('512');
+  await page.getByRole('combobox', { name: 'Size' }).selectOption('512');
   const pngEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PNG' }).click();
   const bytes = await readFile((await (await pngEvent).path())!);
@@ -78,16 +81,17 @@ test('exports a decodable PNG and preserves transparent backgrounds', async ({
 test('downloads styled PNG, SVG and a three-row ZIP', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Text or URL').fill('https://example.org/download');
+  await page.getByRole('button', { name: /Shapes/ }).click();
   await page
     .getByRole('group', { name: 'Body', exact: true })
     .getByRole('radio', { name: 'rounded' })
     .check();
-  await page.getByLabel('Body color', { exact: true }).fill('#153b65');
+  await page.getByLabel('Code', { exact: true }).fill('#153b65');
   await expect(page.getByText('Scannable', { exact: true })).toBeVisible();
   const pngEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PNG' }).click();
   expect((await pngEvent).suggestedFilename()).toMatch(/\.png$/);
-  await page.getByRole('radio', { name: 'svg', exact: true }).check();
+  await page.getByRole('radio', { name: 'SVG', exact: true }).check();
   const svgEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download SVG' }).click();
   expect((await svgEvent).suggestedFilename()).toMatch(/\.svg$/);
@@ -185,12 +189,13 @@ test('rehydrates preferences while discarding sensitive content and resets the s
 }) => {
   await page.goto('/');
   await page.getByLabel('Text or URL').fill('private-text-draft');
+  await page.getByRole('button', { name: /Shapes/ }).click();
   await page
     .getByRole('group', { name: 'Body', exact: true })
     .getByRole('radio', { name: 'rounded' })
     .check();
-  await page.getByLabel('Body color', { exact: true }).fill('#153b65');
-  await page.getByRole('radio', { name: 'svg', exact: true }).check();
+  await page.getByLabel('Code', { exact: true }).fill('#153b65');
+  await page.getByRole('radio', { name: 'SVG', exact: true }).check();
   await page.getByRole('radio', { name: 'Wi-Fi', exact: true }).check();
   await page
     .getByLabel('Network name', { exact: true })
@@ -208,28 +213,26 @@ test('rehydrates preferences while discarding sensitive content and resets the s
     '',
   );
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
-  await expect(page.getByLabel('Body color', { exact: true })).toHaveValue(
-    '#153b65',
-  );
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('#153b65');
   await expect(
-    page.getByRole('radio', { name: 'svg', exact: true }),
+    page.getByRole('radio', { name: 'SVG', exact: true }),
   ).toBeChecked();
   await page.getByRole('radio', { name: 'Text', exact: true }).check();
   await expect(page.getByLabel('Text or URL')).toHaveValue(
     'https://example.com',
   );
+  await page.getByRole('button', { name: /Advanced/ }).click();
   await page.getByRole('button', { name: 'Reset design' }).click();
   await page.reload();
-  await expect(page.getByLabel('Body color', { exact: true })).toHaveValue(
-    '#000000',
-  );
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('#000000');
+  await page.getByRole('button', { name: /Shapes/ }).click();
   await expect(
     page
       .getByRole('group', { name: 'Body', exact: true })
       .getByRole('radio', { name: 'square' }),
   ).toBeChecked();
   await expect(
-    page.getByRole('radio', { name: 'svg', exact: true }),
+    page.getByRole('radio', { name: 'SVG', exact: true }),
   ).toBeChecked();
 });
 
