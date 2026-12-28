@@ -124,7 +124,7 @@ test('keeps the QR code visible on phones while editing its look and prevents ho
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: /Colours/ }).click();
+  await page.getByRole('button', { name: /Colors/ }).click();
   await page.getByRole('button', { name: /Shapes/ }).click();
   await page.getByRole('button', { name: /Advanced/ }).click();
   await page
@@ -156,7 +156,7 @@ test('hides phone design rows for incomplete Wi-Fi and restores them when valid'
   await expect(
     page.getByText('Add the password to see the code.'),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: /Colours/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Colors/ })).toHaveCount(0);
   await expect(page.getByText('Password is required')).toHaveCount(0);
 
   const password = page.getByLabel('Password', { exact: true });
@@ -168,7 +168,7 @@ test('hides phone design rows for incomplete Wi-Fi and restores them when valid'
   ).toBeDisabled();
 
   await password.fill('secret-pass');
-  await expect(page.getByRole('button', { name: /Colours/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Colors/ })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Download PNG' }),
   ).toBeEnabled();
@@ -219,16 +219,14 @@ test('keeps the phone preview square with the scan reason below it at full width
       .boundingBox();
     expect(surfaceBox).not.toBeNull();
     expect(surfaceBox!.width).toBeCloseTo(width === 360 ? 168 : 196, 0);
-    expect(Math.abs(surfaceBox!.height - surfaceBox!.width)).toBeLessThanOrEqual(
-      1,
-    );
+    expect(
+      Math.abs(surfaceBox!.height - surfaceBox!.width),
+    ).toBeLessThanOrEqual(1);
 
     const gridBox = await page.locator('.mobile-preview-grid').boundingBox();
     const noteBox = await page.locator('.scan-status-note').boundingBox();
     expect(noteBox).not.toBeNull();
-    expect(noteBox!.y).toBeGreaterThanOrEqual(
-      gridBox!.y + gridBox!.height - 1,
-    );
+    expect(noteBox!.y).toBeGreaterThanOrEqual(gridBox!.y + gridBox!.height - 1);
     expect(Math.abs(noteBox!.x - gridBox!.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(noteBox!.width - gridBox!.width)).toBeLessThanOrEqual(1);
   }
@@ -248,10 +246,8 @@ test('keeps the phone preview square with the scan reason below it at full width
     await checkPreviewShape(width);
 
     // Two warnings: the transparent code also needs a light surface.
-    await page.getByRole('button', { name: /Colours/ }).click();
-    await page
-      .getByRole('switch', { name: 'Transparent background' })
-      .click();
+    await page.getByRole('button', { name: /Colors/ }).click();
+    await page.getByRole('switch', { name: 'Transparent background' }).click();
     await expect(page.locator('.scan-status-note')).toHaveText(
       /transparent code needs a light surface/,
     );
@@ -503,10 +499,10 @@ test('shows phone design rows after Bulk Edit design even when Single content is
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByLabel('Text or URL').fill('');
-  await expect(page.getByRole('button', { name: /Colours/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Colors/ })).toHaveCount(0);
 
   await page.getByRole('radio', { name: 'Bulk', exact: true }).check();
   await page.getByRole('button', { name: 'Edit design', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Colours/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Colors/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Advanced/ })).toBeVisible();
 });

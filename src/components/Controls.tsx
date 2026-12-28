@@ -164,7 +164,7 @@ export function RangeField({
   disabled?: boolean;
   onChange: (value: number) => void;
 }) {
-  // A hard colour stop keeps the filled part flat while tracking the value.
+  // A hard color stop keeps the filled part flat while tracking the value.
   const fill = `${Math.round(((value - min) / (max - min)) * 1000) / 10}%`;
   return (
     <label className="brand-field brand-field--range">

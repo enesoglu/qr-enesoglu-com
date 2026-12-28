@@ -51,7 +51,7 @@ function colorName(hex: string): string {
   return hex;
 }
 
-export function coloursSummary(design: QrDesign, compact = false): string {
+export function colorsSummary(design: QrDesign, compact = false): string {
   const { fill } = design.body;
   if (fill.type === 'linear') return compact ? 'Linear' : 'Linear gradient';
   if (fill.type === 'radial') return compact ? 'Radial' : 'Radial gradient';
@@ -132,12 +132,12 @@ export function ColorsPanel() {
         <>
           <div className="fields-two">
             <ColorInput
-              label="First colour"
+              label="First color"
               value={first}
               onChange={(color) => changeStop(0, color)}
             />
             <ColorInput
-              label="Second colour"
+              label="Second color"
               value={second}
               onChange={(color) => changeStop(1, color)}
             />
@@ -164,7 +164,7 @@ export function ColorsPanel() {
           />
         </>
       )}
-      <div className="colours-bottom-row">
+      <div className="colors-bottom-row">
         <RadioGroup
           label="Fill type"
           compact
@@ -252,7 +252,7 @@ export function ShapesPanel() {
       </div>
       <div className="brand-field">
         <Checkbox
-          label="Corner colour follows body"
+          label="Corner color follows body"
           checked={followsBody}
           onChange={(checked) =>
             setDesign({
@@ -271,7 +271,7 @@ export function ShapesPanel() {
       </div>
       {design.cornerFrame.color !== null && (
         <ColorInput
-          label="Corner colour"
+          label="Corner color"
           value={design.cornerFrame.color}
           onChange={(color) =>
             setDesign({
@@ -644,7 +644,7 @@ export function AdvancedPanel() {
   );
 }
 
-type DesignRowId = 'colours' | 'shapes' | 'logo' | 'advanced';
+type DesignRowId = 'colors' | 'shapes' | 'logo' | 'advanced';
 
 export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
   const design = useAppStore((state) => state.design);
@@ -655,16 +655,16 @@ export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
     Partial<Record<DesignRowId, boolean>>
   >({});
 
-  // On desktop Colours starts open, except for Contact where the form leads.
-  const defaultsColoursOpen = isDesktop && activeKind !== 'contact';
+  // On desktop Colors starts open, except for Contact where the form leads.
+  const defaultsColorsOpen = isDesktop && activeKind !== 'contact';
 
   const isOpen = (id: DesignRowId): boolean =>
-    userOverrides[id] ?? (defaultsColoursOpen && id === 'colours');
+    userOverrides[id] ?? (defaultsColorsOpen && id === 'colors');
 
   const toggle = (id: DesignRowId) =>
     setUserOverrides((current) => ({
       ...current,
-      [id]: !(current[id] ?? (defaultsColoursOpen && id === 'colours')),
+      [id]: !(current[id] ?? (defaultsColorsOpen && id === 'colors')),
     }));
 
   const compact = !isDesktop;
@@ -675,9 +675,9 @@ export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
     content: ReactNode;
   }[] = [
     {
-      id: 'colours',
-      title: 'Colours',
-      summary: coloursSummary(design, compact),
+      id: 'colors',
+      title: 'Colors',
+      summary: colorsSummary(design, compact),
       content: <ColorsPanel />,
     },
     {
@@ -700,7 +700,7 @@ export function DesignAccordion({ isDesktop }: { isDesktop: boolean }) {
     },
   ];
 
-  const firstOpenOnDesktop = isDesktop && isOpen('colours');
+  const firstOpenOnDesktop = isDesktop && isOpen('colors');
 
   return (
     <div
