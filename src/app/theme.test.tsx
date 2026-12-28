@@ -56,7 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('follows the device colour scheme until the visitor chooses', () => {
+it('follows the device color scheme until the visitor chooses', () => {
   const media = mockMatchMedia(true);
   const cleanup = initTheme();
   expect(document.documentElement.dataset.theme).toBe('dark');

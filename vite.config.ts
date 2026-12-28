@@ -11,7 +11,7 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: {
         clientsClaim: true,
-        importScripts: ['update-on-reload.js'],
+        importScripts: ['update-on-reload.js', 'fresh-page.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,txt,woff2}'],
       },
       manifest: {

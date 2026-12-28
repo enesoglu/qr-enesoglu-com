@@ -18,9 +18,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Redesign Single and Bulk layouts to match the approved `qr.enesoglu.com` screens across desktop and phone viewports in light and dark themes.
 - Keep the QR preview pinned and visible on phones while design rows are opened and edited.
-- Collapse secondary design panels (`Shapes`, `Logo`, `Advanced`, and `Colours` on phones) into rows showing their live current values.
-- Distinguish `Scannable` and `May not scan` states by both icon and text rather than colour alone.
+- Collapse secondary design panels (`Shapes`, `Logo`, `Advanced`, and `Colors` on phones) into rows showing their live current values.
+- Distinguish `Scannable` and `May not scan` states by both icon and text rather than color alone.
 - Keep the QR code surface white in dark theme while preserving backwards compatibility with saved `v1` design preferences.
+
+### Fixed
+
+- Show a new release on the first visit after it is published, and keep the stored version for offline use.
+- Hide "Image copied." and "Download ready." once the content, design or export settings change.
+- Name the network as well as the password when the Wi-Fi form is empty.
+- Use one spelling (Colors, Organization) across the interface.
 
 ### Removed
 
