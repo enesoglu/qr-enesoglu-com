@@ -24,6 +24,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Render Single and Bulk PNG exports and clipboard images at the selected size, and download Single SVGs at 1024 px.
+- Continue bulk PNG exports on the main thread if the worker fails to start or handle a message.
 - Show a new release on the first visit after it is published, and keep the stored version for offline use.
 - Hide "Image copied." and "Download ready." once the content, design or export settings change.
 - Name the network as well as the password when the Wi-Fi form is empty.

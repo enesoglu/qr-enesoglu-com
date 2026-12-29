@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DESIGN } from '../defaults';
 import { renderSvg } from '../render';
-import { svgToPngBlob } from './png';
+import { createBatchRasterizer, svgToPngBlob } from './png';
 import { checkScannability, contrastRatio, decodeImageData } from './scan';
 import { analyzeScanDesign, type ScanDesign } from './scan-analysis';
 
@@ -205,6 +205,48 @@ describe('browser export wrappers', () => {
     await expect(svgToPngBlob(svg, 0)).rejects.toThrow('positive integer');
     expect(harness.create).not.toHaveBeenCalled();
   });
+  it.each(['startup', 'message'] as const)(
+    'falls back after a worker %s error',
+    async (phase) => {
+      const harness = browserHarness(svg);
+      const terminate = vi.fn();
+      const createImageBitmap = vi.fn(async () => ({ close: vi.fn() }));
+      vi.stubGlobal('OffscreenCanvas', class {});
+      vi.stubGlobal('createImageBitmap', createImageBitmap);
+      vi.stubGlobal(
+        'Worker',
+        class {
+          onerror: (() => void) | null = null;
+          onmessageerror: (() => void) | null = null;
+          terminate = terminate;
+          constructor() {
+            if (phase === 'startup') queueMicrotask(() => this.onerror?.());
+          }
+          postMessage() {
+            if (phase === 'message')
+              queueMicrotask(() => this.onmessageerror?.());
+          }
+        },
+      );
+      const rasterizer = createBatchRasterizer(new AbortController().signal);
+      const png = rasterizer.rasterize(svg, 512);
+      try {
+        await vi.waitFor(() => expect(harness.canvas.width).toBe(512));
+        expect((await png).type).toBe('image/png');
+        expect((await rasterizer.rasterize(svg, 512)).type).toBe('image/png');
+        expect(terminate).toHaveBeenCalledTimes(1);
+        if (phase === 'message') {
+          expect(createImageBitmap).toHaveBeenCalledExactlyOnceWith(
+            expect.anything(),
+            { resizeWidth: 512, resizeHeight: 512 },
+          );
+        }
+      } finally {
+        rasterizer.dispose();
+        await png.catch(() => {});
+      }
+    },
+  );
   it('rasterizes at 400px, decodes and compares expected content', async () => {
     const harness = browserHarness(svg);
     expect(await checkScannability(svg, 'browser test')).toEqual({

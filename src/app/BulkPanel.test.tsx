@@ -111,6 +111,30 @@ it('disables ZIP export when quoted row boundaries are ambiguous', () => {
   ).toBe(true);
 });
 
+it('renders bulk PNGs at the selected size', async () => {
+  vi.mocked(createBatchZip).mockResolvedValueOnce(new Blob());
+  Object.defineProperty(URL, 'createObjectURL', {
+    value: vi.fn(() => 'blob:download'),
+    configurable: true,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    value: vi.fn(),
+    configurable: true,
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  useAppStore.setState({
+    bulkInput: 'one',
+    exportOptions: { format: 'png', sizePx: 4096 },
+  });
+
+  render(<BulkPanel />);
+  fireEvent.click(screen.getByRole('button', { name: 'Generate ZIP' }));
+  await screen.findByText(/ZIP download ready/);
+
+  const [rows, options] = vi.mocked(createBatchZip).mock.lastCall!;
+  expect(options.render(rows[0].data)).toContain('width="4096" height="4096"');
+});
+
 it('shows progress headline and cancels an in-flight generation using its abort signal', async () => {
   vi.mocked(createBatchZip).mockImplementation(
     (_rows, options) =>

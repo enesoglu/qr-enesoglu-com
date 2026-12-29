@@ -144,7 +144,14 @@ export function BulkPanel() {
     try {
       const blob = await createBatchZip(parsed.rows, {
         ...exportOptions,
-        render: (data) => renderSvg(data, design),
+        render: (data) =>
+          renderSvg(
+            data,
+            design,
+            exportOptions.format === 'png'
+              ? { sizePx: exportOptions.sizePx }
+              : undefined,
+          ),
         rasterize: rasterizer.rasterize,
         signal: aborter.signal,
         onProgress: (done, total) => {

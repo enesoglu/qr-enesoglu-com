@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LockIcon, QrPlaceholderIcon, WarningIcon } from '../components/Icons';
 import { validatePayload } from '../core/payloads';
 import { svgToPngBlob } from '../core/export/png';
+import { renderSvg } from '../core/render';
 import type { Payload, PayloadIssue } from '../core/types';
 import { LogoAdvice } from './LogoAdvice';
 import { ExportOptions, pngSizeError, validPngSize } from './ExportOptions';
@@ -170,9 +171,16 @@ export function useQrPreview() {
     setBusy(true);
     setMessage(copy ? 'Copying image…' : 'Preparing download…');
     try {
+      const svg = renderSvg(
+        expected,
+        design,
+        copy || exportOptions.format === 'png'
+          ? { sizePx: exportOptions.sizePx }
+          : undefined,
+      );
       if (copy) {
         // Safari requires the clipboard write to start within the click event.
-        const png = svgToPngBlob(rendered.svg, exportOptions.sizePx);
+        const png = svgToPngBlob(svg, exportOptions.sizePx);
         void png.catch(() => {});
         await navigator.clipboard.write([
           new ClipboardItem({ 'image/png': png }),
@@ -182,8 +190,8 @@ export function useQrPreview() {
       } else {
         const blob =
           exportOptions.format === 'png'
-            ? await svgToPngBlob(rendered.svg, exportOptions.sizePx)
-            : new Blob([rendered.svg], { type: 'image/svg+xml' });
+            ? await svgToPngBlob(svg, exportOptions.sizePx)
+            : new Blob([svg], { type: 'image/svg+xml' });
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = url;
