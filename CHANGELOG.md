@@ -28,6 +28,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Hide "Image copied." and "Download ready." once the content, design or export settings change.
 - Name the network as well as the password when the Wi-Fi form is empty.
 - Use one spelling (Colors, Organization) across the interface.
+- Preserve unescaped commas and semicolons in vCard website URLs, and validate and normalize SMS phone numbers.
 
 ### Removed
 

@@ -89,6 +89,21 @@ describe('payload encoding', () => {
     );
   });
 
+  it('preserves vCard URL punctuation and strips line breaks', () => {
+    expect(
+      encodePayload({
+        ...contact,
+        website: 'https://maps.google.com/?q=41.0082,28.9784;z=15',
+      }),
+    ).toContain('\r\nURL:https://maps.google.com/?q=41.0082,28.9784;z=15\r\n');
+    expect(
+      encodePayload({
+        ...contact,
+        website: 'https://example.com/a,b;c\r\nNOTE:injected',
+      }),
+    ).toContain('\r\nURL:https://example.com/a,b;cNOTE:injected\r\n');
+  });
+
   it('encodes email query values and omits empty parameters', () => {
     expect(
       encodePayload({
@@ -142,6 +157,23 @@ describe('payload encoding', () => {
         message: 'İş: hello\nnext',
       }),
     ).toBe('SMSTO:+90555:İş: hello\nnext');
+  });
+
+  it('normalizes SMS phone numbers and strips framing characters', () => {
+    expect(
+      encodePayload({
+        kind: 'sms',
+        number: '+90 (555) 123-45-67',
+        message: 'Hi',
+      }),
+    ).toBe('SMSTO:+905551234567:Hi');
+    expect(
+      encodePayload({
+        kind: 'sms',
+        number: 'tel:+90555\r\n',
+        message: 'Hi',
+      }),
+    ).toBe('SMSTO:tel+90555:Hi');
   });
 });
 
@@ -222,7 +254,23 @@ describe('payload validation and defaults', () => {
       validatePayload({ kind: 'sms', number: '  ', message: 'Hello' }),
     ).toHaveLength(1);
     expect(
+      validatePayload({ kind: 'sms', number: 'tel:+90555', message: 'Hi' }),
+    ).toHaveLength(1);
+    expect(
+      validatePayload({ kind: 'sms', number: '+()', message: '' }),
+    ).toHaveLength(1);
+    expect(
+      validatePayload({ kind: 'sms', number: '+90555\n123', message: '' }),
+    ).toHaveLength(1);
+    expect(
       validatePayload({ kind: 'sms', number: '+90', message: '' }),
+    ).toEqual([]);
+    expect(
+      validatePayload({
+        kind: 'sms',
+        number: '+90 (555) 123-45-67',
+        message: '',
+      }),
     ).toEqual([]);
   });
 });
