@@ -22,11 +22,12 @@ export function encodeContact(payload: ContactPayload): string {
     ['TITLE', payload.title],
     ['TEL;TYPE=CELL', payload.phone],
     ['EMAIL', payload.email],
-    ['URL', payload.website],
   ];
   for (const [name, value] of fields) {
     if (value) lines.push(`${name}:${escapeVcard(value)}`);
   }
+  const website = payload.website.replace(/[\r\n]+/g, '');
+  if (website) lines.push(`URL:${website}`);
   if (payload.address)
     lines.push(`ADR;TYPE=WORK:;;${escapeVcard(payload.address)};;;;`);
   if (payload.note) lines.push(`NOTE:${escapeVcard(payload.note)}`);
