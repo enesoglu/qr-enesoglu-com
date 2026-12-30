@@ -80,10 +80,13 @@ export function createBatchRasterizer(signal: AbortSignal): {
       typeof Worker !== 'undefined' &&
       typeof OffscreenCanvas !== 'undefined' &&
       typeof createImageBitmap !== 'undefined'
-    )
+    ) {
       worker = new Worker(new URL('./png.ts', import.meta.url), {
         type: 'module',
       });
+      worker.onerror = dispose;
+      worker.onmessageerror = dispose;
+    }
   } catch {
     /* Fall back when workers are unavailable or blocked. */
   }
@@ -105,7 +108,10 @@ export function createBatchRasterizer(signal: AbortSignal): {
             reject(new Error('Unable to load the SVG image.'));
           image.src = url;
         });
-        bitmap = await createImageBitmap(image);
+        bitmap = await createImageBitmap(image, {
+          resizeWidth: sizePx,
+          resizeHeight: sizePx,
+        });
         if (signal.aborted) throw new Error('Rasterization stopped.');
         const current = worker;
         if (!current) return svgToPngBlob(svg, sizePx);
@@ -121,10 +127,6 @@ export function createBatchRasterizer(signal: AbortSignal): {
               reject(
                 new Error(event.data.error ?? 'Worker rasterization failed.'),
               );
-          };
-          current.onerror = () => {
-            rejectPending = null;
-            reject(new Error('Worker rasterization failed.'));
           };
           current.postMessage({ bitmap: transferable, sizePx }, [transferable]);
         });
