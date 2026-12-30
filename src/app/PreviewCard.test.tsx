@@ -39,10 +39,14 @@ it('starts writing to the clipboard before PNG rasterization finishes', async ()
     'navigator',
     Object.create(navigator, { clipboard: { value: { write } } }),
   );
-  useAppStore.setState({ exportOptions: { format: 'png', sizePx: 512 } });
+  useAppStore.setState({ exportOptions: { format: 'svg', sizePx: 512 } });
 
   render(<PreviewCard />);
   fireEvent.click(screen.getByRole('button', { name: 'Copy image' }));
+  expect(vi.mocked(svgToPngBlob)).toHaveBeenLastCalledWith(
+    expect.stringContaining('width="512" height="512"'),
+    512,
+  );
   expect(write).toHaveBeenCalledExactlyOnceWith([
     new TestClipboardItem({ 'image/png': promise }),
   ]);
@@ -138,8 +142,9 @@ it('names the wrong field beside the empty code, as Wi-Fi does', () => {
 });
 
 it('keeps live regions mounted for content too long and export messages', async () => {
+  const createObjectURL = vi.fn((_blob: Blob) => 'blob:download');
   Object.defineProperty(URL, 'createObjectURL', {
-    value: vi.fn(() => 'blob:download'),
+    value: createObjectURL,
     configurable: true,
   });
   Object.defineProperty(URL, 'revokeObjectURL', {
@@ -147,7 +152,7 @@ it('keeps live regions mounted for content too long and export messages', async 
     configurable: true,
   });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-  useAppStore.setState({ exportOptions: { format: 'svg', sizePx: 1024 } });
+  useAppStore.setState({ exportOptions: { format: 'svg', sizePx: 1500 } });
 
   const view = render(<PreviewCard />);
   const initialStatuses = Array.from(
@@ -158,6 +163,9 @@ it('keeps live regions mounted for content too long and export messages', async 
   const downloadStatus = await screen.findByText('Download ready.');
   expect(downloadStatus.getAttribute('role')).toBe('status');
   expect(initialStatuses).toContain(downloadStatus);
+  const [blob] = createObjectURL.mock.lastCall!;
+  expect(blob.type).toBe('image/svg+xml');
+  expect(await blob.text()).toContain('width="1024" height="1024"');
 
   act(() => {
     useAppStore.getState().updatePayload('text', 'x'.repeat(5000));
@@ -168,6 +176,31 @@ it('keeps live regions mounted for content too long and export messages', async 
   expect(tooLongStatus.getAttribute('role')).toBe('status');
   expect(initialStatuses).toContain(tooLongStatus);
   expect(screen.getAllByText(tooLongText)).toHaveLength(1);
+});
+
+it('passes an SVG at the selected PNG download size to the rasterizer', async () => {
+  Object.defineProperty(URL, 'createObjectURL', {
+    value: vi.fn(() => 'blob:download'),
+    configurable: true,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    value: vi.fn(),
+    configurable: true,
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  vi.mocked(svgToPngBlob).mockResolvedValueOnce(
+    new Blob(['qr'], { type: 'image/png' }),
+  );
+  useAppStore.setState({ exportOptions: { format: 'png', sizePx: 1500 } });
+
+  render(<PreviewCard />);
+  fireEvent.click(screen.getByRole('button', { name: 'Download PNG' }));
+  await screen.findByText('Download ready.');
+
+  expect(vi.mocked(svgToPngBlob)).toHaveBeenLastCalledWith(
+    expect.stringContaining('width="1500" height="1500"'),
+    1500,
+  );
 });
 
 it('produces a fresh live-region update on consecutive SVG downloads', async () => {
